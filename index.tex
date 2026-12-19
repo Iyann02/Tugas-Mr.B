@@ -230,7 +230,7 @@
 
 \title{Introduction to Statistics}
 \author{Muhammad Kholif Addayyan}
-\date{2026-12-03}
+\date{2026-12-20}
 \begin{document}
 \frontmatter
 \maketitle
@@ -5058,6 +5058,2933 @@ One-Way ANOVA sebagai solusinya.
   Dokumentasi resmi R: \texttt{?t.test}, \texttt{?qt}, \texttt{?qqnorm},
   \texttt{?sleep}, \texttt{?ToothGrowth} (dapat diakses langsung di
   R/RStudio).
+\end{itemize}
+
+\bookmarksetup{startatroot}
+
+\chapter{Praktikum: Uji F dan One-Way
+ANOVA}\label{praktikum-uji-f-dan-one-way-anova}
+
+Pengantar Statistika (SDT-1102)
+
+\hfill\break
+
+Muhammad Kholif Addayyan
+
+LinkedIn {\textbar{}} GitHub {\textbar{}} Email
+
+Menempuh pendidikan di bidang Sains Data di Institut Teknologi Sains
+Bandung (ITSB), dengan ketertarikan pada Data Science, Data Analytics,
+dan pengembangan solusi berbasis data. Memiliki semangat untuk terus
+belajar, bereksplorasi, dan mengembangkan kemampuan di dunia teknologi
+dan data.
+
+\begin{center}\rule{0.5\linewidth}{0.5pt}\end{center}
+
+\bookmarksetup{startatroot}
+
+\chapter{Masalah Uji Berganda}\label{masalah-uji-berganda}
+
+Jika kita membandingkan (k) kelompok dengan uji t berpasangan-pasangan,
+banyaknya uji adalah (\binom{k}{2}). Peluang setidaknya satu \emph{false
+positive} (jika semua mean sebenarnya sama) mendekati:
+
+{[} P(\text{minimal satu kesalahan Tipe I}) =
+1-(1-\alpha)\^{}\{\binom{k}{2}\} {]}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\NormalTok{k }\OtherTok{\textless{}{-}} \DecValTok{2}\SpecialCharTok{:}\DecValTok{8}
+\FunctionTok{data.frame}\NormalTok{(}
+  \AttributeTok{k\_kelompok =}\NormalTok{ k,}
+  \AttributeTok{banyak\_uji\_t =} \FunctionTok{choose}\NormalTok{(k, }\DecValTok{2}\NormalTok{),}
+  \AttributeTok{P\_minimal\_1\_false\_positive =} \FunctionTok{round}\NormalTok{(}\DecValTok{1} \SpecialCharTok{{-}} \FloatTok{0.95}\SpecialCharTok{\^{}}\FunctionTok{choose}\NormalTok{(k, }\DecValTok{2}\NormalTok{), }\DecValTok{3}\NormalTok{)}
+\NormalTok{)}
+\end{Highlighting}
+\end{Shaded}
+
+\begin{verbatim}
+  k_kelompok banyak_uji_t P_minimal_1_false_positive
+1          2            1                      0.050
+2          3            3                      0.143
+3          4            6                      0.265
+4          5           10                      0.401
+5          6           15                      0.537
+6          7           21                      0.659
+7          8           28                      0.762
+\end{verbatim}
+
+Kita buktikan dengan simulasi: enam kelompok berasal dari populasi yang
+sama, lalu diuji dengan 15 uji t dan satu ANOVA.
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\FunctionTok{set.seed}\NormalTok{(}\DecValTok{1201}\NormalTok{)}
+\NormalTok{hasil }\OtherTok{\textless{}{-}} \FunctionTok{replicate}\NormalTok{(}\DecValTok{3000}\NormalTok{, \{}
+\NormalTok{  y }\OtherTok{\textless{}{-}} \FunctionTok{rnorm}\NormalTok{(}\DecValTok{60}\NormalTok{, }\DecValTok{50}\NormalTok{, }\DecValTok{10}\NormalTok{)}
+\NormalTok{  g }\OtherTok{\textless{}{-}} \FunctionTok{factor}\NormalTok{(}\FunctionTok{rep}\NormalTok{(}\DecValTok{1}\SpecialCharTok{:}\DecValTok{6}\NormalTok{, }\AttributeTok{each =} \DecValTok{10}\NormalTok{))}
+\NormalTok{  p\_t }\OtherTok{\textless{}{-}} \FunctionTok{pairwise.t.test}\NormalTok{(y, g, }\AttributeTok{p.adjust.method =} \StringTok{"none"}\NormalTok{)}\SpecialCharTok{$}\NormalTok{p.value}
+  \FunctionTok{c}\NormalTok{(}
+    \AttributeTok{Banyak\_uji\_t =} \FunctionTok{any}\NormalTok{(p\_t }\SpecialCharTok{\textless{}=} \FloatTok{0.05}\NormalTok{, }\AttributeTok{na.rm =} \ConstantTok{TRUE}\NormalTok{),}
+    \AttributeTok{Satu\_ANOVA =} \FunctionTok{summary}\NormalTok{(}\FunctionTok{aov}\NormalTok{(y }\SpecialCharTok{\textasciitilde{}}\NormalTok{ g))[[}\DecValTok{1}\NormalTok{]][[}\StringTok{"Pr(\textgreater{}F)"}\NormalTok{]][}\DecValTok{1}\NormalTok{] }\SpecialCharTok{\textless{}=} \FloatTok{0.05}
+\NormalTok{  )}
+\NormalTok{\})}
+\FunctionTok{round}\NormalTok{(}\FunctionTok{rowMeans}\NormalTok{(hasil), }\DecValTok{3}\NormalTok{)}
+\end{Highlighting}
+\end{Shaded}
+
+\begin{verbatim}
+Banyak_uji_t   Satu_ANOVA 
+       0.353        0.051 
+\end{verbatim}
+
+Pendekatan banyak uji t lebih sering menemukan perbedaan palsu,
+sedangkan ANOVA menjaga kesalahan Tipe I keseluruhan di sekitar 5\%.
+
+\bookmarksetup{startatroot}
+
+\chapter{Uji F: Membandingkan Dua
+Varians}\label{uji-f-membandingkan-dua-varians}
+
+\section{Distribusi F}\label{distribusi-f}
+
+Jika dua sampel independen berasal dari populasi normal dengan varians
+sama, rasio varians sampelnya mengikuti distribusi F:
+
+{[} F=\frac{s_1^2}{s_2^2} \sim F(df\_1=n\_1-1,;df\_2=n\_2-1) {]}
+
+Distribusi F selalu bernilai positif, menjulur ke kanan, dan berpusat di
+sekitar 1 ketika rasio varians sama.
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\FunctionTok{curve}\NormalTok{(}\FunctionTok{df}\NormalTok{(x, }\DecValTok{2}\NormalTok{, }\DecValTok{20}\NormalTok{), }\DecValTok{0}\NormalTok{, }\DecValTok{5}\NormalTok{, }\AttributeTok{lwd =} \DecValTok{2}\NormalTok{, }\AttributeTok{col =} \StringTok{"\#4C72B0"}\NormalTok{,}
+      \AttributeTok{ylim =} \FunctionTok{c}\NormalTok{(}\DecValTok{0}\NormalTok{, }\DecValTok{1}\NormalTok{), }\AttributeTok{xlab =} \StringTok{"F"}\NormalTok{, }\AttributeTok{ylab =} \StringTok{"Kepadatan"}\NormalTok{,}
+      \AttributeTok{main =} \StringTok{"Distribusi F untuk Beberapa Derajat Bebas"}\NormalTok{)}
+\FunctionTok{curve}\NormalTok{(}\FunctionTok{df}\NormalTok{(x, }\DecValTok{5}\NormalTok{, }\DecValTok{20}\NormalTok{), }\AttributeTok{add =} \ConstantTok{TRUE}\NormalTok{, }\AttributeTok{lwd =} \DecValTok{2}\NormalTok{, }\AttributeTok{col =} \StringTok{"\#DD8452"}\NormalTok{)}
+\FunctionTok{curve}\NormalTok{(}\FunctionTok{df}\NormalTok{(x, }\DecValTok{10}\NormalTok{, }\DecValTok{50}\NormalTok{), }\AttributeTok{add =} \ConstantTok{TRUE}\NormalTok{, }\AttributeTok{lwd =} \DecValTok{2}\NormalTok{, }\AttributeTok{col =} \StringTok{"\#55A868"}\NormalTok{)}
+\FunctionTok{legend}\NormalTok{(}\StringTok{"topright"}\NormalTok{, }\AttributeTok{bty =} \StringTok{"n"}\NormalTok{, }\AttributeTok{lwd =} \DecValTok{2}\NormalTok{,}
+       \AttributeTok{col =} \FunctionTok{c}\NormalTok{(}\StringTok{"\#4C72B0"}\NormalTok{, }\StringTok{"\#DD8452"}\NormalTok{, }\StringTok{"\#55A868"}\NormalTok{),}
+       \AttributeTok{legend =} \FunctionTok{c}\NormalTok{(}\StringTok{"F(2, 20)"}\NormalTok{, }\StringTok{"F(5, 20)"}\NormalTok{, }\StringTok{"F(10, 50)"}\NormalTok{))}
+\end{Highlighting}
+\end{Shaded}
+
+\pandocbounded{\includegraphics[keepaspectratio]{chapters/bab-4_files/figure-pdf/unnamed-chunk-3-1.pdf}}
+
+\section{Contoh: Konsistensi Dua Mesin
+Pengisi}\label{contoh-konsistensi-dua-mesin-pengisi}
+
+Sebuah pabrik membandingkan konsistensi dua mesin pengisi kopi. Mesin
+dengan varians lebih kecil dianggap lebih konsisten.
+
+{[} H\_0:\sigma\_A\textsuperscript{2=\sigma\_B}2 \qquad \text{vs}\qquad
+H\_1:\sigma\_A\textsuperscript{2\ne\sigma\_B}2,\quad \alpha=0{,}05 {]}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\FunctionTok{set.seed}\NormalTok{(}\DecValTok{1202}\NormalTok{)}
+\NormalTok{mesin\_A }\OtherTok{\textless{}{-}} \FunctionTok{round}\NormalTok{(}\FunctionTok{rnorm}\NormalTok{(}\DecValTok{21}\NormalTok{, }\DecValTok{250}\NormalTok{, }\FloatTok{6.5}\NormalTok{), }\DecValTok{1}\NormalTok{)}
+\NormalTok{mesin\_B }\OtherTok{\textless{}{-}} \FunctionTok{round}\NormalTok{(}\FunctionTok{rnorm}\NormalTok{(}\DecValTok{16}\NormalTok{, }\DecValTok{250}\NormalTok{, }\FloatTok{3.8}\NormalTok{), }\DecValTok{1}\NormalTok{)}
+\FunctionTok{round}\NormalTok{(}\FunctionTok{c}\NormalTok{(}\AttributeTok{Var\_A =} \FunctionTok{var}\NormalTok{(mesin\_A), }\AttributeTok{Var\_B =} \FunctionTok{var}\NormalTok{(mesin\_B)), }\DecValTok{3}\NormalTok{)}
+\end{Highlighting}
+\end{Shaded}
+
+\begin{verbatim}
+ Var_A  Var_B 
+60.020 21.577 
+\end{verbatim}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\NormalTok{F\_hit }\OtherTok{\textless{}{-}} \FunctionTok{var}\NormalTok{(mesin\_A) }\SpecialCharTok{/} \FunctionTok{var}\NormalTok{(mesin\_B)}
+\NormalTok{df1 }\OtherTok{\textless{}{-}} \FunctionTok{length}\NormalTok{(mesin\_A) }\SpecialCharTok{{-}} \DecValTok{1}
+\NormalTok{df2 }\OtherTok{\textless{}{-}} \FunctionTok{length}\NormalTok{(mesin\_B) }\SpecialCharTok{{-}} \DecValTok{1}
+\NormalTok{p\_dua }\OtherTok{\textless{}{-}} \DecValTok{2} \SpecialCharTok{*} \FunctionTok{min}\NormalTok{(}\FunctionTok{pf}\NormalTok{(F\_hit, df1, df2), }\DecValTok{1} \SpecialCharTok{{-}} \FunctionTok{pf}\NormalTok{(F\_hit, df1, df2))}
+\FunctionTok{c}\NormalTok{(}
+  \AttributeTok{F =} \FunctionTok{round}\NormalTok{(F\_hit, }\DecValTok{3}\NormalTok{), }\AttributeTok{df1 =}\NormalTok{ df1, }\AttributeTok{df2 =}\NormalTok{ df2,}
+  \AttributeTok{p\_value =} \FunctionTok{signif}\NormalTok{(p\_dua, }\DecValTok{4}\NormalTok{),}
+  \AttributeTok{F\_kritis\_atas =} \FunctionTok{round}\NormalTok{(}\FunctionTok{qf}\NormalTok{(}\FloatTok{0.975}\NormalTok{, df1, df2), }\DecValTok{3}\NormalTok{)}
+\NormalTok{)}
+\end{Highlighting}
+\end{Shaded}
+
+\begin{verbatim}
+            F           df1           df2       p_value F_kritis_atas 
+      2.78200      20.00000      15.00000       0.04803       2.75600 
+\end{verbatim}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\FunctionTok{var.test}\NormalTok{(mesin\_A, mesin\_B)}
+\end{Highlighting}
+\end{Shaded}
+
+\begin{verbatim}
+
+    F test to compare two variances
+
+data:  mesin_A and mesin_B
+F = 2.7816, num df = 20, denom df = 15, p-value = 0.04803
+alternative hypothesis: true ratio of variances is not equal to 1
+95 percent confidence interval:
+ 1.009341 7.157439
+sample estimates:
+ratio of variances 
+          2.781645 
+\end{verbatim}
+
+Kesimpulan: varians mesin A sekitar 2,8 kali varians mesin B (p =
+0,048). Pada taraf 5\%, konsistensi kedua mesin berbeda secara
+signifikan; mesin B lebih konsisten.
+
+\textbf{Peringatan:} uji F untuk dua varians sangat peka terhadap
+penyimpangan normalitas. Untuk memilih antara uji t pooled dan Welch,
+jangan mengandalkan uji F; gunakan Welch. Peran terpenting distribusi F
+justru ada di ANOVA.
+
+\bookmarksetup{startatroot}
+
+\chapter{Logika One-Way ANOVA}\label{logika-one-way-anova}
+
+\section{Hipotesis}\label{hipotesis}
+
+Untuk (k) kelompok (satu faktor dengan (k) taraf):
+
+{[} H\_0:\mu\_1=\mu\_2=\cdots=\mu\_k {]} {[}
+H\_1:\text{setidaknya satu }\mu\_j\text{ berbeda} {]}
+
+Hipotesis alternatif bukan berarti semua mean berbeda. Menolak (H\_0)
+hanya berarti ada perbedaan di suatu tempat; uji lanjut
+(\emph{post-hoc}) diperlukan untuk menunjukkan pasangan mana yang
+berbeda.
+
+\section{Antarkelompok vs Dalam
+Kelompok}\label{antarkelompok-vs-dalam-kelompok}
+
+Perhatikan dua skenario dengan mean kelompok yang sama persis.
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\FunctionTok{set.seed}\NormalTok{(}\DecValTok{1203}\NormalTok{)}
+\NormalTok{mean\_kel }\OtherTok{\textless{}{-}} \FunctionTok{c}\NormalTok{(}\AttributeTok{A =} \DecValTok{60}\NormalTok{, }\AttributeTok{B =} \DecValTok{65}\NormalTok{, }\AttributeTok{C =} \DecValTok{70}\NormalTok{)}
+\NormalTok{buat }\OtherTok{\textless{}{-}} \ControlFlowTok{function}\NormalTok{(sd) \{}
+\NormalTok{  y }\OtherTok{\textless{}{-}} \FunctionTok{unlist}\NormalTok{(}\FunctionTok{lapply}\NormalTok{(mean\_kel, }\ControlFlowTok{function}\NormalTok{(m) \{}
+\NormalTok{    z }\OtherTok{\textless{}{-}} \FunctionTok{rnorm}\NormalTok{(}\DecValTok{15}\NormalTok{)}
+\NormalTok{    m }\SpecialCharTok{+}\NormalTok{ sd }\SpecialCharTok{*}\NormalTok{ (z }\SpecialCharTok{{-}} \FunctionTok{mean}\NormalTok{(z)) }\SpecialCharTok{/} \FunctionTok{sd}\NormalTok{(z)}
+\NormalTok{  \}))}
+  \FunctionTok{data.frame}\NormalTok{(}\AttributeTok{y =}\NormalTok{ y, }\AttributeTok{g =} \FunctionTok{rep}\NormalTok{(}\FunctionTok{names}\NormalTok{(mean\_kel), }\AttributeTok{each =} \DecValTok{15}\NormalTok{))}
+\NormalTok{\}}
+\NormalTok{sken1 }\OtherTok{\textless{}{-}} \FunctionTok{buat}\NormalTok{(}\AttributeTok{sd =} \DecValTok{2}\NormalTok{)}
+\NormalTok{sken2 }\OtherTok{\textless{}{-}} \FunctionTok{buat}\NormalTok{(}\AttributeTok{sd =} \DecValTok{9}\NormalTok{)}
+
+\FunctionTok{par}\NormalTok{(}\AttributeTok{mfrow =} \FunctionTok{c}\NormalTok{(}\DecValTok{1}\NormalTok{, }\DecValTok{2}\NormalTok{))}
+\ControlFlowTok{for}\NormalTok{ (sk }\ControlFlowTok{in} \FunctionTok{list}\NormalTok{(}
+  \FunctionTok{list}\NormalTok{(sken1, }\StringTok{"Skenario 1: sebaran dalam kecil"}\NormalTok{),}
+  \FunctionTok{list}\NormalTok{(sken2, }\StringTok{"Skenario 2: sebaran dalam besar"}\NormalTok{)}
+\NormalTok{)) \{}
+  \FunctionTok{stripchart}\NormalTok{(y }\SpecialCharTok{\textasciitilde{}}\NormalTok{ g, }\AttributeTok{data =}\NormalTok{ sk[[}\DecValTok{1}\NormalTok{]], }\AttributeTok{vertical =} \ConstantTok{TRUE}\NormalTok{,}
+             \AttributeTok{method =} \StringTok{"jitter"}\NormalTok{, }\AttributeTok{pch =} \DecValTok{16}\NormalTok{,}
+             \AttributeTok{col =} \FunctionTok{c}\NormalTok{(}\StringTok{"\#4C72B0"}\NormalTok{, }\StringTok{"\#DD8452"}\NormalTok{, }\StringTok{"\#55A868"}\NormalTok{),}
+             \AttributeTok{ylim =} \FunctionTok{c}\NormalTok{(}\DecValTok{35}\NormalTok{, }\DecValTok{95}\NormalTok{), }\AttributeTok{main =}\NormalTok{ sk[[}\DecValTok{2}\NormalTok{]], }\AttributeTok{ylab =} \StringTok{"Nilai"}\NormalTok{)}
+  \FunctionTok{points}\NormalTok{(}\DecValTok{1}\SpecialCharTok{:}\DecValTok{3}\NormalTok{, mean\_kel, }\AttributeTok{pch =} \StringTok{"{-}"}\NormalTok{, }\AttributeTok{cex =} \DecValTok{4}\NormalTok{, }\AttributeTok{col =} \StringTok{"black"}\NormalTok{)}
+\NormalTok{\}}
+\end{Highlighting}
+\end{Shaded}
+
+\pandocbounded{\includegraphics[keepaspectratio]{chapters/bab-4_files/figure-pdf/unnamed-chunk-5-1.pdf}}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\FunctionTok{par}\NormalTok{(}\AttributeTok{mfrow =} \FunctionTok{c}\NormalTok{(}\DecValTok{1}\NormalTok{, }\DecValTok{1}\NormalTok{))}
+
+\FunctionTok{sapply}\NormalTok{(}\FunctionTok{list}\NormalTok{(}\AttributeTok{Skenario\_1 =}\NormalTok{ sken1, }\AttributeTok{Skenario\_2 =}\NormalTok{ sken2), }\ControlFlowTok{function}\NormalTok{(d) \{}
+  \FunctionTok{round}\NormalTok{(}\FunctionTok{summary}\NormalTok{(}\FunctionTok{aov}\NormalTok{(y }\SpecialCharTok{\textasciitilde{}}\NormalTok{ g, }\AttributeTok{data =}\NormalTok{ d))[[}\DecValTok{1}\NormalTok{]][}\DecValTok{1}\NormalTok{, }\FunctionTok{c}\NormalTok{(}\StringTok{"F value"}\NormalTok{, }\StringTok{"Pr(\textgreater{}F)"}\NormalTok{)], }\DecValTok{4}\NormalTok{)}
+\NormalTok{\})}
+\end{Highlighting}
+\end{Shaded}
+
+\begin{verbatim}
+        Skenario_1 Skenario_2
+F value 93.75      4.6296    
+Pr(>F)  0          0.0152    
+\end{verbatim}
+
+Selisih mean antarkelompok identik (60, 65, 70), tetapi:
+
+\begin{itemize}
+\tightlist
+\item
+  Pada skenario 1, data di dalam tiap kelompok rapat sehingga perbedaan
+  mean terlihat jelas.
+\item
+  Pada skenario 2, data di dalam kelompok menyebar lebar dan saling
+  tumpang tindih sehingga perbedaan mean tertutup variasi acak.
+\end{itemize}
+
+ANOVA memformalkan intuisi ini:
+
+{[} F=\frac{\text{variasi antarkelompok (sinyal)}}
+\{\text{variasi dalam kelompok (derau)}\} {]}
+
+Jika (H\_0) benar, keduanya menaksir varians yang sama sehingga
+(F\approx1). Nilai F yang jauh lebih besar dari 1 menjadi bukti melawan
+(H\_0).
+
+\bookmarksetup{startatroot}
+
+\chapter{Dekomposisi Variasi}\label{dekomposisi-variasi}
+
+\section{Rumus}\label{rumus}
+
+Notasi: (k) = jumlah kelompok, (n\_j) = jumlah observasi kelompok
+ke-(j), (N=\sum n\_j), (\bar y\_j) = mean kelompok ke-(j), dan (\bar y)
+= \emph{grand mean}.
+
+{\def\LTcaptype{none} % do not increment counter
+\begin{longtable}[]{@{}
+  >{\raggedright\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.2308}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.2308}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.2308}}
+  >{\raggedleft\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.3077}}@{}}
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+Komponen
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Rumus
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Arti
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedleft
+Derajat bebas
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+SST (total) & (\sum\_j\sum\emph{i(y}\{ij\}-\bar y)\^{}2) & Variasi
+seluruh data terhadap grand mean & (N-1) \\
+SSB (between) & (\sum\_j n\_j(\bar y\_j-\bar y)\^{}2) & Variasi mean
+kelompok terhadap grand mean & (k-1) \\
+SSW (within/SSE) & (\sum\_j\sum\emph{i(y}\{ij\}-\bar y\_j)\^{}2) &
+Variasi data terhadap mean kelompoknya & (N-k) \\
+\end{longtable}
+}
+
+{[} SST=SSB+SSW \qquad\qquad df\_T=df\_B+df\_W {]}
+
+\section{Perhitungan Manual: Tiga Metode
+Belajar}\label{perhitungan-manual-tiga-metode-belajar}
+
+Lima belas mahasiswa diacak ke tiga metode belajar (masing-masing lima
+orang), lalu mengikuti tes yang sama.
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\NormalTok{metode }\OtherTok{\textless{}{-}} \FunctionTok{data.frame}\NormalTok{(}
+  \AttributeTok{metode =} \FunctionTok{factor}\NormalTok{(}\FunctionTok{rep}\NormalTok{(}\FunctionTok{c}\NormalTok{(}\StringTok{"Ceramah"}\NormalTok{, }\StringTok{"Diskusi"}\NormalTok{, }\StringTok{"Proyek"}\NormalTok{), }\AttributeTok{each =} \DecValTok{5}\NormalTok{)),}
+  \AttributeTok{skor =} \FunctionTok{c}\NormalTok{(}
+    \DecValTok{68}\NormalTok{, }\DecValTok{72}\NormalTok{, }\DecValTok{65}\NormalTok{, }\DecValTok{70}\NormalTok{, }\DecValTok{75}\NormalTok{,}
+    \DecValTok{74}\NormalTok{, }\DecValTok{78}\NormalTok{, }\DecValTok{80}\NormalTok{, }\DecValTok{72}\NormalTok{, }\DecValTok{76}\NormalTok{,}
+    \DecValTok{82}\NormalTok{, }\DecValTok{79}\NormalTok{, }\DecValTok{85}\NormalTok{, }\DecValTok{88}\NormalTok{, }\DecValTok{81}
+\NormalTok{  )}
+\NormalTok{)}
+
+\FunctionTok{tapply}\NormalTok{(metode}\SpecialCharTok{$}\NormalTok{skor, metode}\SpecialCharTok{$}\NormalTok{metode, }\ControlFlowTok{function}\NormalTok{(v) \{}
+  \FunctionTok{c}\NormalTok{(}\AttributeTok{n =} \FunctionTok{length}\NormalTok{(v), }\AttributeTok{Mean =} \FunctionTok{mean}\NormalTok{(v), }\AttributeTok{SD =} \FunctionTok{round}\NormalTok{(}\FunctionTok{sd}\NormalTok{(v), }\DecValTok{3}\NormalTok{))}
+\NormalTok{\})}
+\end{Highlighting}
+\end{Shaded}
+
+\begin{verbatim}
+$Ceramah
+     n   Mean     SD 
+ 5.000 70.000  3.808 
+
+$Diskusi
+     n   Mean     SD 
+ 5.000 76.000  3.162 
+
+$Proyek
+     n   Mean     SD 
+ 5.000 83.000  3.536 
+\end{verbatim}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\NormalTok{y }\OtherTok{\textless{}{-}}\NormalTok{ metode}\SpecialCharTok{$}\NormalTok{skor}
+\NormalTok{g }\OtherTok{\textless{}{-}}\NormalTok{ metode}\SpecialCharTok{$}\NormalTok{metode}
+\NormalTok{grand }\OtherTok{\textless{}{-}} \FunctionTok{mean}\NormalTok{(y)}
+\NormalTok{mean\_g }\OtherTok{\textless{}{-}} \FunctionTok{tapply}\NormalTok{(y, g, mean)}
+\NormalTok{n\_g }\OtherTok{\textless{}{-}} \FunctionTok{tapply}\NormalTok{(y, g, length)}
+
+\NormalTok{SST }\OtherTok{\textless{}{-}} \FunctionTok{sum}\NormalTok{((y }\SpecialCharTok{{-}}\NormalTok{ grand)}\SpecialCharTok{\^{}}\DecValTok{2}\NormalTok{)}
+\NormalTok{SSB }\OtherTok{\textless{}{-}} \FunctionTok{sum}\NormalTok{(n\_g }\SpecialCharTok{*}\NormalTok{ (mean\_g }\SpecialCharTok{{-}}\NormalTok{ grand)}\SpecialCharTok{\^{}}\DecValTok{2}\NormalTok{)}
+\NormalTok{SSW }\OtherTok{\textless{}{-}} \FunctionTok{sum}\NormalTok{((y }\SpecialCharTok{{-}}\NormalTok{ mean\_g[g])}\SpecialCharTok{\^{}}\DecValTok{2}\NormalTok{)}
+
+\FunctionTok{c}\NormalTok{(}
+  \AttributeTok{Grand\_mean =}\NormalTok{ grand, }\AttributeTok{SST =}\NormalTok{ SST, }\AttributeTok{SSB =}\NormalTok{ SSB,}
+  \AttributeTok{SSW =}\NormalTok{ SSW, }\AttributeTok{SSB\_plus\_SSW =}\NormalTok{ SSB }\SpecialCharTok{+}\NormalTok{ SSW}
+\NormalTok{)}
+\end{Highlighting}
+\end{Shaded}
+
+\begin{verbatim}
+  Grand_mean          SST          SSB          SSW SSB_plus_SSW 
+    76.33333    571.33333    423.33333    148.00000    571.33333 
+\end{verbatim}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\NormalTok{tabel\_dekomposisi }\OtherTok{\textless{}{-}} \FunctionTok{data.frame}\NormalTok{(}
+  \AttributeTok{Metode =} \FunctionTok{names}\NormalTok{(mean\_g),}
+  \AttributeTok{n =} \FunctionTok{as.numeric}\NormalTok{(n\_g),}
+  \AttributeTok{Mean =} \FunctionTok{as.numeric}\NormalTok{(mean\_g),}
+  \AttributeTok{Deviasi\_ke\_grand =} \FunctionTok{as.numeric}\NormalTok{(mean\_g }\SpecialCharTok{{-}}\NormalTok{ grand),}
+  \AttributeTok{Kontribusi\_SSB =} \FunctionTok{as.numeric}\NormalTok{(n\_g }\SpecialCharTok{*}\NormalTok{ (mean\_g }\SpecialCharTok{{-}}\NormalTok{ grand)}\SpecialCharTok{\^{}}\DecValTok{2}\NormalTok{),}
+  \AttributeTok{Kontribusi\_SSW =} \FunctionTok{as.numeric}\NormalTok{(}\FunctionTok{tapply}\NormalTok{((y }\SpecialCharTok{{-}}\NormalTok{ mean\_g[g])}\SpecialCharTok{\^{}}\DecValTok{2}\NormalTok{, g, sum))}
+\NormalTok{)}
+\NormalTok{knitr}\SpecialCharTok{::}\FunctionTok{kable}\NormalTok{(tabel\_dekomposisi, }\AttributeTok{digits =} \DecValTok{2}\NormalTok{,}
+             \AttributeTok{caption =} \StringTok{"Tabel bantu dekomposisi variasi"}\NormalTok{)}
+\end{Highlighting}
+\end{Shaded}
+
+\begin{longtable}[]{@{}lrrrrr@{}}
+\caption{Tabel bantu dekomposisi variasi}\tabularnewline
+\toprule\noalign{}
+Metode & n & Mean & Deviasi\_ke\_grand & Kontribusi\_SSB &
+Kontribusi\_SSW \\
+\midrule\noalign{}
+\endfirsthead
+\toprule\noalign{}
+Metode & n & Mean & Deviasi\_ke\_grand & Kontribusi\_SSB &
+Kontribusi\_SSW \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+Ceramah & 5 & 70 & -6.33 & 200.56 & 58 \\
+Diskusi & 5 & 76 & -0.33 & 0.56 & 40 \\
+Proyek & 5 & 83 & 6.67 & 222.22 & 50 \\
+\end{longtable}
+
+Hasil perhitungan menunjukkan grand mean 76,33; SST = 571,33; SSB =
+423,33; dan SSW = 148. Jumlah SSB dan SSW sama dengan SST.
+
+\bookmarksetup{startatroot}
+
+\chapter{Tabel ANOVA}\label{tabel-anova}
+
+\section{Menyusun Tabel}\label{menyusun-tabel}
+
+{\def\LTcaptype{none} % do not increment counter
+\begin{longtable}[]{@{}lrrrr@{}}
+\toprule\noalign{}
+Sumber variasi & SS & df & Mean Square (MS) & Statistik F \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+Antarkelompok & SSB & (k-1) & (MSB=SSB/(k-1)) & (MSB/MSW) \\
+Dalam kelompok & SSW & (N-k) & (MSW=SSW/(N-k)) & \\
+Total & SST & (N-1) & & \\
+\end{longtable}
+}
+
+(MSW) adalah taksiran gabungan varians dalam kelompok, sedangkan (MSB)
+menaksir varians yang sama hanya jika (H\_0) benar.
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\NormalTok{k\_g }\OtherTok{\textless{}{-}} \FunctionTok{nlevels}\NormalTok{(g)}
+\NormalTok{N\_g }\OtherTok{\textless{}{-}} \FunctionTok{length}\NormalTok{(y)}
+\NormalTok{dfB }\OtherTok{\textless{}{-}}\NormalTok{ k\_g }\SpecialCharTok{{-}} \DecValTok{1}
+\NormalTok{dfW }\OtherTok{\textless{}{-}}\NormalTok{ N\_g }\SpecialCharTok{{-}}\NormalTok{ k\_g}
+\NormalTok{MSB }\OtherTok{\textless{}{-}}\NormalTok{ SSB }\SpecialCharTok{/}\NormalTok{ dfB}
+\NormalTok{MSW }\OtherTok{\textless{}{-}}\NormalTok{ SSW }\SpecialCharTok{/}\NormalTok{ dfW}
+\NormalTok{F\_anova }\OtherTok{\textless{}{-}}\NormalTok{ MSB }\SpecialCharTok{/}\NormalTok{ MSW}
+\NormalTok{p\_anova }\OtherTok{\textless{}{-}} \DecValTok{1} \SpecialCharTok{{-}} \FunctionTok{pf}\NormalTok{(F\_anova, dfB, dfW)}
+
+\NormalTok{tabel\_anova }\OtherTok{\textless{}{-}} \FunctionTok{data.frame}\NormalTok{(}
+  \AttributeTok{Sumber =} \FunctionTok{c}\NormalTok{(}\StringTok{"Antarkelompok (metode)"}\NormalTok{,}
+             \StringTok{"Dalam kelompok (residual)"}\NormalTok{, }\StringTok{"Total"}\NormalTok{),}
+  \AttributeTok{SS =} \FunctionTok{c}\NormalTok{(SSB, SSW, SST),}
+  \AttributeTok{df =} \FunctionTok{c}\NormalTok{(dfB, dfW, N\_g }\SpecialCharTok{{-}} \DecValTok{1}\NormalTok{),}
+  \AttributeTok{MS =} \FunctionTok{c}\NormalTok{(MSB, MSW, }\ConstantTok{NA}\NormalTok{),}
+  \AttributeTok{F =} \FunctionTok{c}\NormalTok{(F\_anova, }\ConstantTok{NA}\NormalTok{, }\ConstantTok{NA}\NormalTok{),}
+  \AttributeTok{p\_value =} \FunctionTok{c}\NormalTok{(p\_anova, }\ConstantTok{NA}\NormalTok{, }\ConstantTok{NA}\NormalTok{)}
+\NormalTok{)}
+\NormalTok{knitr}\SpecialCharTok{::}\FunctionTok{kable}\NormalTok{(tabel\_anova, }\AttributeTok{digits =} \DecValTok{4}\NormalTok{,}
+             \AttributeTok{caption =} \StringTok{"Tabel ANOVA (perhitungan manual)"}\NormalTok{)}
+\end{Highlighting}
+\end{Shaded}
+
+\begin{longtable}[]{@{}lrrrrr@{}}
+\caption{Tabel ANOVA (perhitungan manual)}\tabularnewline
+\toprule\noalign{}
+Sumber & SS & df & MS & F & p\_value \\
+\midrule\noalign{}
+\endfirsthead
+\toprule\noalign{}
+Sumber & SS & df & MS & F & p\_value \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+Antarkelompok (metode) & 423.3333 & 2 & 211.6667 & 17.1622 & 3e-04 \\
+Dalam kelompok (residual) & 148.0000 & 12 & 12.3333 & NA & NA \\
+Total & 571.3333 & 14 & NA & NA & NA \\
+\end{longtable}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\FunctionTok{qf}\NormalTok{(}\FloatTok{0.95}\NormalTok{, dfB, dfW)  }\CommentTok{\# F kritis pada alpha = 0,05}
+\end{Highlighting}
+\end{Shaded}
+
+\begin{verbatim}
+[1] 3.885294
+\end{verbatim}
+
+\section{\texorpdfstring{Dengan
+\texttt{aov()}}{Dengan aov()}}\label{dengan-aov}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\NormalTok{model\_metode }\OtherTok{\textless{}{-}} \FunctionTok{aov}\NormalTok{(skor }\SpecialCharTok{\textasciitilde{}}\NormalTok{ metode, }\AttributeTok{data =}\NormalTok{ metode)}
+\FunctionTok{summary}\NormalTok{(model\_metode)}
+\end{Highlighting}
+\end{Shaded}
+
+\begin{verbatim}
+            Df Sum Sq Mean Sq F value   Pr(>F)    
+metode       2  423.3  211.67   17.16 0.000302 ***
+Residuals   12  148.0   12.33                     
+---
+Signif. codes:  0 '***' 0.001 '**' 0.01 '*' 0.05 '.' 0.1 ' ' 1
+\end{verbatim}
+
+Hasilnya identik dengan perhitungan manual. F = 17,16 jauh melebihi F
+kritis 3,89 dan p-value = 3,02 × 10\^{}-4. Dengan demikian, (H\_0)
+ditolak: setidaknya satu metode belajar menghasilkan rata-rata skor yang
+berbeda.
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\FunctionTok{curve}\NormalTok{(}\FunctionTok{df}\NormalTok{(x, dfB, dfW), }\DecValTok{0}\NormalTok{, }\FunctionTok{max}\NormalTok{(}\DecValTok{15}\NormalTok{, F\_anova }\SpecialCharTok{+} \DecValTok{2}\NormalTok{),}
+      \AttributeTok{lwd =} \DecValTok{2}\NormalTok{, }\AttributeTok{xlab =} \StringTok{"F"}\NormalTok{, }\AttributeTok{ylab =} \StringTok{"Kepadatan"}\NormalTok{,}
+      \AttributeTok{main =} \FunctionTok{paste0}\NormalTok{(}\StringTok{"F("}\NormalTok{, dfB, }\StringTok{", "}\NormalTok{, dfW,}
+                    \StringTok{"): F hitung = "}\NormalTok{, }\FunctionTok{round}\NormalTok{(F\_anova, }\DecValTok{2}\NormalTok{)))}
+\FunctionTok{abline}\NormalTok{(}\AttributeTok{v =} \FunctionTok{qf}\NormalTok{(}\FloatTok{0.95}\NormalTok{, dfB, dfW), }\AttributeTok{lty =} \DecValTok{2}\NormalTok{, }\AttributeTok{col =} \StringTok{"firebrick"}\NormalTok{)}
+\FunctionTok{abline}\NormalTok{(}\AttributeTok{v =}\NormalTok{ F\_anova, }\AttributeTok{lwd =} \DecValTok{2}\NormalTok{, }\AttributeTok{col =} \StringTok{"\#4C72B0"}\NormalTok{)}
+\FunctionTok{legend}\NormalTok{(}\StringTok{"topright"}\NormalTok{, }\AttributeTok{bty =} \StringTok{"n"}\NormalTok{, }\AttributeTok{lty =} \FunctionTok{c}\NormalTok{(}\DecValTok{2}\NormalTok{, }\DecValTok{1}\NormalTok{), }\AttributeTok{lwd =} \FunctionTok{c}\NormalTok{(}\DecValTok{1}\NormalTok{, }\DecValTok{2}\NormalTok{),}
+       \AttributeTok{col =} \FunctionTok{c}\NormalTok{(}\StringTok{"firebrick"}\NormalTok{, }\StringTok{"\#4C72B0"}\NormalTok{),}
+       \AttributeTok{legend =} \FunctionTok{c}\NormalTok{(}\StringTok{"F kritis (alpha = 0,05)"}\NormalTok{, }\StringTok{"F hitung"}\NormalTok{))}
+\end{Highlighting}
+\end{Shaded}
+
+\pandocbounded{\includegraphics[keepaspectratio]{chapters/bab-4_files/figure-pdf/unnamed-chunk-9-1.pdf}}
+
+\textbf{Hubungan dengan uji t:} untuk dua kelompok, One-Way ANOVA setara
+dengan uji t pooled dua arah: (F=t\^{}2), dan p-value-nya sama persis.
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\NormalTok{dua }\OtherTok{\textless{}{-}} \FunctionTok{droplevels}\NormalTok{(}\FunctionTok{subset}\NormalTok{(metode, metode }\SpecialCharTok{!=} \StringTok{"Proyek"}\NormalTok{))}
+\FunctionTok{c}\NormalTok{(}
+  \AttributeTok{t\_kuadrat =} \FunctionTok{unname}\NormalTok{(}\FunctionTok{t.test}\NormalTok{(skor }\SpecialCharTok{\textasciitilde{}}\NormalTok{ metode, }\AttributeTok{data =}\NormalTok{ dua,}
+                            \AttributeTok{var.equal =} \ConstantTok{TRUE}\NormalTok{)}\SpecialCharTok{$}\NormalTok{statistic}\SpecialCharTok{\^{}}\DecValTok{2}\NormalTok{),}
+  \AttributeTok{F =} \FunctionTok{summary}\NormalTok{(}\FunctionTok{aov}\NormalTok{(skor }\SpecialCharTok{\textasciitilde{}}\NormalTok{ metode, }\AttributeTok{data =}\NormalTok{ dua))[[}\DecValTok{1}\NormalTok{]][[}\StringTok{"F value"}\NormalTok{]][}\DecValTok{1}\NormalTok{]}
+\NormalTok{)}
+\end{Highlighting}
+\end{Shaded}
+
+\begin{verbatim}
+t_kuadrat         F 
+ 7.346939  7.346939 
+\end{verbatim}
+
+\bookmarksetup{startatroot}
+
+\chapter{Asumsi dan Alternatif}\label{asumsi-dan-alternatif}
+
+{\def\LTcaptype{none} % do not increment counter
+\begin{longtable}[]{@{}
+  >{\raggedright\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.3333}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.3333}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.3333}}@{}}
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+Asumsi
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Cara memeriksa
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Jika dilanggar
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+Independensi observasi & Desain studi (pengacakan) & Tidak dapat
+diperbaiki dengan statistik; perbaiki desain \\
+Normalitas residual di tiap kelompok & QQ-plot residual & ANOVA cukup
+tahan bila ukuran kelompok sedang--besar dan seimbang; pertimbangkan
+transformasi \\
+Kesamaan varians antarkelompok & Rasio SD terbesar/terkecil (\textless{}
+2 relatif aman); \texttt{bartlett.test()} & Gunakan Welch ANOVA
+(\texttt{oneway.test()}) atau transformasi \\
+\end{longtable}
+}
+
+Residual adalah selisih setiap observasi dengan mean kelompoknya:
+(e\_\{ij\}=y\_\{ij\}-\bar y\_j).
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\NormalTok{res }\OtherTok{\textless{}{-}} \FunctionTok{residuals}\NormalTok{(model\_metode)}
+\FunctionTok{par}\NormalTok{(}\AttributeTok{mfrow =} \FunctionTok{c}\NormalTok{(}\DecValTok{1}\NormalTok{, }\DecValTok{2}\NormalTok{))}
+\FunctionTok{qqnorm}\NormalTok{(res, }\AttributeTok{pch =} \DecValTok{16}\NormalTok{, }\AttributeTok{col =} \StringTok{"\#4C72B0"}\NormalTok{, }\AttributeTok{main =} \StringTok{"QQ{-}plot residual"}\NormalTok{)}
+\FunctionTok{qqline}\NormalTok{(res, }\AttributeTok{col =} \StringTok{"firebrick"}\NormalTok{, }\AttributeTok{lwd =} \DecValTok{2}\NormalTok{)}
+\FunctionTok{plot}\NormalTok{(}\FunctionTok{fitted}\NormalTok{(model\_metode), res, }\AttributeTok{pch =} \DecValTok{16}\NormalTok{, }\AttributeTok{col =} \StringTok{"\#4C72B0"}\NormalTok{,}
+     \AttributeTok{xlab =} \StringTok{"Mean kelompok (fitted)"}\NormalTok{, }\AttributeTok{ylab =} \StringTok{"Residual"}\NormalTok{,}
+     \AttributeTok{main =} \StringTok{"Residual vs fitted"}\NormalTok{)}
+\FunctionTok{abline}\NormalTok{(}\AttributeTok{h =} \DecValTok{0}\NormalTok{, }\AttributeTok{lty =} \DecValTok{2}\NormalTok{)}
+\end{Highlighting}
+\end{Shaded}
+
+\pandocbounded{\includegraphics[keepaspectratio]{chapters/bab-4_files/figure-pdf/unnamed-chunk-11-1.pdf}}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\FunctionTok{par}\NormalTok{(}\AttributeTok{mfrow =} \FunctionTok{c}\NormalTok{(}\DecValTok{1}\NormalTok{, }\DecValTok{1}\NormalTok{))}
+
+\NormalTok{sd\_g }\OtherTok{\textless{}{-}} \FunctionTok{tapply}\NormalTok{(metode}\SpecialCharTok{$}\NormalTok{skor, metode}\SpecialCharTok{$}\NormalTok{metode, sd)}
+\FunctionTok{c}\NormalTok{(}\AttributeTok{Rasio\_SD\_maks\_min =} \FunctionTok{round}\NormalTok{(}\FunctionTok{max}\NormalTok{(sd\_g) }\SpecialCharTok{/} \FunctionTok{min}\NormalTok{(sd\_g), }\DecValTok{2}\NormalTok{))}
+\end{Highlighting}
+\end{Shaded}
+
+\begin{verbatim}
+Rasio_SD_maks_min 
+              1.2 
+\end{verbatim}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\FunctionTok{bartlett.test}\NormalTok{(skor }\SpecialCharTok{\textasciitilde{}}\NormalTok{ metode, }\AttributeTok{data =}\NormalTok{ metode)}
+\end{Highlighting}
+\end{Shaded}
+
+\begin{verbatim}
+
+    Bartlett test of homogeneity of variances
+
+data:  skor by metode
+Bartlett's K-squared = 0.12404, df = 2, p-value = 0.9399
+\end{verbatim}
+
+Pada contoh ini titik QQ-plot mengikuti garis, sebaran residual tiap
+kelompok serupa, dan rasio SD di bawah 2. Asumsi terpenuhi secara wajar.
+
+\section{Welch ANOVA}\label{welch-anova}
+
+Seperti uji t Welch, Welch ANOVA tidak mengasumsikan varians sama.
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\FunctionTok{oneway.test}\NormalTok{(skor }\SpecialCharTok{\textasciitilde{}}\NormalTok{ metode, }\AttributeTok{data =}\NormalTok{ metode)  }\CommentTok{\# Welch (var.equal = FALSE)}
+\end{Highlighting}
+\end{Shaded}
+
+\begin{verbatim}
+
+    One-way analysis of means (not assuming equal variances)
+
+data:  skor and metode
+F = 14.571, num df = 2.0000, denom df = 7.9524, p-value = 0.002191
+\end{verbatim}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\FunctionTok{oneway.test}\NormalTok{(skor }\SpecialCharTok{\textasciitilde{}}\NormalTok{ metode, }\AttributeTok{data =}\NormalTok{ metode, }\AttributeTok{var.equal =} \ConstantTok{TRUE}\NormalTok{)}
+\end{Highlighting}
+\end{Shaded}
+
+\begin{verbatim}
+
+    One-way analysis of means
+
+data:  skor and metode
+F = 17.162, num df = 2, denom df = 12, p-value = 0.0003022
+\end{verbatim}
+
+\bookmarksetup{startatroot}
+
+\chapter{Besar Efek dan Uji Lanjut}\label{besar-efek-dan-uji-lanjut}
+
+\section{\texorpdfstring{Eta Squared
+((\eta\^{}2))}{Eta Squared ((\^{}2))}}\label{eta-squared-2}
+
+{[} \eta\^{}2=\frac{SSB}{SST} {]}
+
+Eta squared adalah proporsi variasi total yang dijelaskan oleh perbedaan
+kelompok. Pedoman kasar: sekitar 0,01 kecil; 0,06 sedang; dan 0,14 atau
+lebih besar.
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\FunctionTok{round}\NormalTok{(SSB }\SpecialCharTok{/}\NormalTok{ SST, }\DecValTok{3}\NormalTok{)}
+\end{Highlighting}
+\end{Shaded}
+
+\begin{verbatim}
+[1] 0.741
+\end{verbatim}
+
+Sekitar 74\% variasi skor tes dijelaskan oleh metode belajar.
+
+\section{\texorpdfstring{Tukey HSD (\emph{Honestly Significant
+Difference})}{Tukey HSD (Honestly Significant Difference)}}\label{tukey-hsd-honestly-significant-difference}
+
+Setelah ANOVA menolak (H\_0), Tukey HSD membandingkan semua pasangan
+mean sambil menjaga peluang kesalahan Tipe I keseluruhan
+(\emph{familywise}) tetap pada taraf (\alpha).
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\NormalTok{tukey\_metode }\OtherTok{\textless{}{-}} \FunctionTok{TukeyHSD}\NormalTok{(model\_metode, }\AttributeTok{conf.level =} \FloatTok{0.95}\NormalTok{)}
+\NormalTok{tukey\_metode}
+\end{Highlighting}
+\end{Shaded}
+
+\begin{verbatim}
+  Tukey multiple comparisons of means
+    95% family-wise confidence level
+
+Fit: aov(formula = skor ~ metode, data = metode)
+
+$metode
+                diff        lwr      upr     p adj
+Diskusi-Ceramah    6 0.07437914 11.92562 0.0471380
+Proyek-Ceramah    13 7.07437914 18.92562 0.0002131
+Proyek-Diskusi     7 1.07437914 12.92562 0.0211259
+\end{verbatim}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\FunctionTok{par}\NormalTok{(}\AttributeTok{mar =} \FunctionTok{c}\NormalTok{(}\DecValTok{5}\NormalTok{, }\DecValTok{10}\NormalTok{, }\DecValTok{3}\NormalTok{, }\DecValTok{2}\NormalTok{))}
+\FunctionTok{plot}\NormalTok{(tukey\_metode, }\AttributeTok{las =} \DecValTok{1}\NormalTok{, }\AttributeTok{col =} \StringTok{"\#4C72B0"}\NormalTok{)}
+\end{Highlighting}
+\end{Shaded}
+
+\pandocbounded{\includegraphics[keepaspectratio]{chapters/bab-4_files/figure-pdf/unnamed-chunk-14-1.pdf}}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\FunctionTok{par}\NormalTok{(}\AttributeTok{mar =} \FunctionTok{c}\NormalTok{(}\DecValTok{5}\NormalTok{, }\DecValTok{4}\NormalTok{, }\DecValTok{4}\NormalTok{, }\DecValTok{2}\NormalTok{) }\SpecialCharTok{+} \FloatTok{0.1}\NormalTok{)}
+\end{Highlighting}
+\end{Shaded}
+
+Pasangan yang selang kepercayaannya tidak memuat nol dan memiliki
+\texttt{p\ adj} ≤ 0,05 berbeda secara signifikan. Pada data ini, ketiga
+pasangan berbeda signifikan: Diskusi--Ceramah, Proyek--Ceramah, dan
+Proyek--Diskusi. Metode Proyek memiliki mean tertinggi.
+
+\textbf{Urutan kerja yang benar:} ANOVA dahulu; jika (H\_0) ditolak,
+baru lakukan uji lanjut. Melakukan uji lanjut ketika ANOVA tidak
+signifikan lalu melaporkan satu pasangan yang signifikan merupakan
+bentuk \emph{p-hacking}.
+
+\bookmarksetup{startatroot}
+
+\chapter{\texorpdfstring{Studi Kasus Komprehensif: Pakan Anak Ayam
+(\texttt{chickwts})}{Studi Kasus Komprehensif: Pakan Anak Ayam (chickwts)}}\label{studi-kasus-komprehensif-pakan-anak-ayam-chickwts}
+
+Seorang peternak ingin mengetahui apakah jenis pakan memengaruhi berat
+anak ayam umur enam minggu, dan pakan mana yang sebaiknya dipilih. Data
+berisi 71 anak ayam yang diacak ke enam jenis pakan.
+
+\section{Langkah 1: Eksplorasi}\label{langkah-1-eksplorasi}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\NormalTok{ck }\OtherTok{\textless{}{-}}\NormalTok{ chickwts}
+\NormalTok{ck}\SpecialCharTok{$}\NormalTok{feed }\OtherTok{\textless{}{-}} \FunctionTok{reorder}\NormalTok{(ck}\SpecialCharTok{$}\NormalTok{feed, ck}\SpecialCharTok{$}\NormalTok{weight, }\AttributeTok{FUN =}\NormalTok{ median)}
+
+\NormalTok{ringkasan\_ck }\OtherTok{\textless{}{-}} \FunctionTok{do.call}\NormalTok{(rbind, }\FunctionTok{tapply}\NormalTok{(ck}\SpecialCharTok{$}\NormalTok{weight, ck}\SpecialCharTok{$}\NormalTok{feed, }\ControlFlowTok{function}\NormalTok{(v) \{}
+  \FunctionTok{round}\NormalTok{(}\FunctionTok{c}\NormalTok{(}\AttributeTok{n =} \FunctionTok{length}\NormalTok{(v), }\AttributeTok{Mean =} \FunctionTok{mean}\NormalTok{(v), }\AttributeTok{SD =} \FunctionTok{sd}\NormalTok{(v)), }\DecValTok{1}\NormalTok{)}
+\NormalTok{\}))}
+\NormalTok{knitr}\SpecialCharTok{::}\FunctionTok{kable}\NormalTok{(ringkasan\_ck, }\AttributeTok{caption =} \StringTok{"Berat per pakan (gram)"}\NormalTok{)}
+\end{Highlighting}
+\end{Shaded}
+
+\begin{longtable}[]{@{}lrrr@{}}
+\caption{Berat per pakan (gram)}\tabularnewline
+\toprule\noalign{}
+& n & Mean & SD \\
+\midrule\noalign{}
+\endfirsthead
+\toprule\noalign{}
+& n & Mean & SD \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+horsebean & 10 & 160.2 & 38.6 \\
+linseed & 12 & 218.8 & 52.2 \\
+soybean & 14 & 246.4 & 54.1 \\
+meatmeal & 11 & 276.9 & 64.9 \\
+sunflower & 12 & 328.9 & 48.8 \\
+casein & 12 & 323.6 & 64.4 \\
+\end{longtable}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\FunctionTok{par}\NormalTok{(}\AttributeTok{mar =} \FunctionTok{c}\NormalTok{(}\DecValTok{7}\NormalTok{, }\DecValTok{4}\NormalTok{, }\DecValTok{3}\NormalTok{, }\DecValTok{1}\NormalTok{))}
+\FunctionTok{boxplot}\NormalTok{(weight }\SpecialCharTok{\textasciitilde{}}\NormalTok{ feed, }\AttributeTok{data =}\NormalTok{ ck, }\AttributeTok{col =} \StringTok{"\#c6dbef"}\NormalTok{,}
+        \AttributeTok{las =} \DecValTok{2}\NormalTok{, }\AttributeTok{xlab =} \StringTok{""}\NormalTok{, }\AttributeTok{ylab =} \StringTok{"Berat (gram)"}\NormalTok{,}
+        \AttributeTok{main =} \StringTok{"Berat Anak Ayam per Jenis Pakan"}\NormalTok{)}
+\FunctionTok{stripchart}\NormalTok{(weight }\SpecialCharTok{\textasciitilde{}}\NormalTok{ feed, }\AttributeTok{data =}\NormalTok{ ck, }\AttributeTok{vertical =} \ConstantTok{TRUE}\NormalTok{,}
+           \AttributeTok{add =} \ConstantTok{TRUE}\NormalTok{, }\AttributeTok{method =} \StringTok{"jitter"}\NormalTok{, }\AttributeTok{pch =} \DecValTok{16}\NormalTok{,}
+           \AttributeTok{col =} \FunctionTok{rgb}\NormalTok{(}\DecValTok{0}\NormalTok{, }\DecValTok{0}\NormalTok{, }\DecValTok{0}\NormalTok{, }\FloatTok{0.4}\NormalTok{))}
+\end{Highlighting}
+\end{Shaded}
+
+\pandocbounded{\includegraphics[keepaspectratio]{chapters/bab-4_files/figure-pdf/unnamed-chunk-15-1.pdf}}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\FunctionTok{par}\NormalTok{(}\AttributeTok{mar =} \FunctionTok{c}\NormalTok{(}\DecValTok{5}\NormalTok{, }\DecValTok{4}\NormalTok{, }\DecValTok{4}\NormalTok{, }\DecValTok{2}\NormalTok{) }\SpecialCharTok{+} \FloatTok{0.1}\NormalTok{)}
+\end{Highlighting}
+\end{Shaded}
+
+\section{Langkah 2: Hipotesis dan
+ANOVA}\label{langkah-2-hipotesis-dan-anova}
+
+(H\_0): rata-rata berat sama untuk keenam pakan.\\
+(H\_1): setidaknya satu pakan memiliki rata-rata berat berbeda.\\
+Taraf signifikansi: (\alpha=0,05).
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\NormalTok{model\_ck }\OtherTok{\textless{}{-}} \FunctionTok{aov}\NormalTok{(weight }\SpecialCharTok{\textasciitilde{}}\NormalTok{ feed, }\AttributeTok{data =}\NormalTok{ ck)}
+\FunctionTok{summary}\NormalTok{(model\_ck)}
+\end{Highlighting}
+\end{Shaded}
+
+\begin{verbatim}
+            Df Sum Sq Mean Sq F value   Pr(>F)    
+feed         5 231129   46226   15.37 5.94e-10 ***
+Residuals   65 195556    3009                     
+---
+Signif. codes:  0 '***' 0.001 '**' 0.01 '*' 0.05 '.' 0.1 ' ' 1
+\end{verbatim}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\NormalTok{ss\_ck }\OtherTok{\textless{}{-}} \FunctionTok{summary}\NormalTok{(model\_ck)[[}\DecValTok{1}\NormalTok{]][[}\StringTok{"Sum Sq"}\NormalTok{]]}
+\FunctionTok{c}\NormalTok{(}\AttributeTok{eta\_kuadrat =} \FunctionTok{round}\NormalTok{(ss\_ck[}\DecValTok{1}\NormalTok{] }\SpecialCharTok{/} \FunctionTok{sum}\NormalTok{(ss\_ck), }\DecValTok{3}\NormalTok{))}
+\end{Highlighting}
+\end{Shaded}
+
+\begin{verbatim}
+eta_kuadrat 
+      0.542 
+\end{verbatim}
+
+\section{Langkah 3: Asumsi}\label{langkah-3-asumsi}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\FunctionTok{par}\NormalTok{(}\AttributeTok{mfrow =} \FunctionTok{c}\NormalTok{(}\DecValTok{1}\NormalTok{, }\DecValTok{2}\NormalTok{))}
+\FunctionTok{qqnorm}\NormalTok{(}\FunctionTok{residuals}\NormalTok{(model\_ck), }\AttributeTok{pch =} \DecValTok{16}\NormalTok{, }\AttributeTok{col =} \StringTok{"\#4C72B0"}\NormalTok{,}
+       \AttributeTok{main =} \StringTok{"QQ{-}plot residual"}\NormalTok{)}
+\FunctionTok{qqline}\NormalTok{(}\FunctionTok{residuals}\NormalTok{(model\_ck), }\AttributeTok{col =} \StringTok{"firebrick"}\NormalTok{, }\AttributeTok{lwd =} \DecValTok{2}\NormalTok{)}
+\FunctionTok{plot}\NormalTok{(}\FunctionTok{fitted}\NormalTok{(model\_ck), }\FunctionTok{residuals}\NormalTok{(model\_ck), }\AttributeTok{pch =} \DecValTok{16}\NormalTok{,}
+     \AttributeTok{col =} \StringTok{"\#4C72B0"}\NormalTok{, }\AttributeTok{xlab =} \StringTok{"Fitted"}\NormalTok{, }\AttributeTok{ylab =} \StringTok{"Residual"}\NormalTok{,}
+     \AttributeTok{main =} \StringTok{"Residual vs fitted"}\NormalTok{)}
+\FunctionTok{abline}\NormalTok{(}\AttributeTok{h =} \DecValTok{0}\NormalTok{, }\AttributeTok{lty =} \DecValTok{2}\NormalTok{)}
+\end{Highlighting}
+\end{Shaded}
+
+\pandocbounded{\includegraphics[keepaspectratio]{chapters/bab-4_files/figure-pdf/unnamed-chunk-17-1.pdf}}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\FunctionTok{par}\NormalTok{(}\AttributeTok{mfrow =} \FunctionTok{c}\NormalTok{(}\DecValTok{1}\NormalTok{, }\DecValTok{1}\NormalTok{))}
+
+\NormalTok{sd\_ck }\OtherTok{\textless{}{-}} \FunctionTok{tapply}\NormalTok{(ck}\SpecialCharTok{$}\NormalTok{weight, ck}\SpecialCharTok{$}\NormalTok{feed, sd)}
+\FunctionTok{round}\NormalTok{(}\FunctionTok{max}\NormalTok{(sd\_ck) }\SpecialCharTok{/} \FunctionTok{min}\NormalTok{(sd\_ck), }\DecValTok{2}\NormalTok{)}
+\end{Highlighting}
+\end{Shaded}
+
+\begin{verbatim}
+[1] 1.68
+\end{verbatim}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\FunctionTok{oneway.test}\NormalTok{(weight }\SpecialCharTok{\textasciitilde{}}\NormalTok{ feed, }\AttributeTok{data =}\NormalTok{ ck)}
+\end{Highlighting}
+\end{Shaded}
+
+\begin{verbatim}
+
+    One-way analysis of means (not assuming equal variances)
+
+data:  weight and feed
+F = 19.662, num df = 5.000, denom df = 29.952, p-value = 1.177e-08
+\end{verbatim}
+
+\section{Langkah 4: Tukey HSD}\label{langkah-4-tukey-hsd}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\NormalTok{tk }\OtherTok{\textless{}{-}} \FunctionTok{TukeyHSD}\NormalTok{(model\_ck)}
+\NormalTok{tk\_tab }\OtherTok{\textless{}{-}} \FunctionTok{as.data.frame}\NormalTok{(tk}\SpecialCharTok{$}\NormalTok{feed)}
+\NormalTok{tk\_tab}\SpecialCharTok{$}\NormalTok{signifikan }\OtherTok{\textless{}{-}} \FunctionTok{ifelse}\NormalTok{(tk\_tab}\SpecialCharTok{$}\StringTok{\textasciigrave{}}\AttributeTok{p adj}\StringTok{\textasciigrave{}} \SpecialCharTok{\textless{}=} \FloatTok{0.05}\NormalTok{, }\StringTok{"Ya"}\NormalTok{, }\StringTok{"Tidak"}\NormalTok{)}
+\NormalTok{knitr}\SpecialCharTok{::}\FunctionTok{kable}\NormalTok{(}
+  \FunctionTok{round}\NormalTok{(tk\_tab[}\FunctionTok{order}\NormalTok{(tk\_tab}\SpecialCharTok{$}\StringTok{\textasciigrave{}}\AttributeTok{p adj}\StringTok{\textasciigrave{}}\NormalTok{), }\DecValTok{1}\SpecialCharTok{:}\DecValTok{4}\NormalTok{], }\DecValTok{3}\NormalTok{),}
+  \AttributeTok{caption =} \StringTok{"Tukey HSD: semua pasangan pakan"}
+\NormalTok{)}
+\end{Highlighting}
+\end{Shaded}
+
+\begin{longtable}[]{@{}lrrrr@{}}
+\caption{Tukey HSD: semua pasangan pakan}\tabularnewline
+\toprule\noalign{}
+& diff & lwr & upr & p adj \\
+\midrule\noalign{}
+\endfirsthead
+\toprule\noalign{}
+& diff & lwr & upr & p adj \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+sunflower-horsebean & 168.717 & 99.753 & 237.680 & 0.000 \\
+casein-horsebean & 163.383 & 94.420 & 232.347 & 0.000 \\
+sunflower-linseed & 110.167 & 44.413 & 175.921 & 0.000 \\
+meatmeal-horsebean & 116.709 & 46.335 & 187.083 & 0.000 \\
+casein-linseed & 104.833 & 39.079 & 170.587 & 0.000 \\
+sunflower-soybean & 82.488 & 19.126 & 145.850 & 0.004 \\
+soybean-horsebean & 86.229 & 19.542 & 152.915 & 0.004 \\
+casein-soybean & 77.155 & 13.792 & 140.517 & 0.008 \\
+meatmeal-linseed & 58.159 & -9.073 & 125.391 & 0.128 \\
+linseed-horsebean & 58.550 & -10.414 & 127.514 & 0.141 \\
+sunflower-meatmeal & 52.008 & -15.224 & 119.240 & 0.221 \\
+casein-meatmeal & 46.674 & -20.558 & 113.906 & 0.332 \\
+meatmeal-soybean & 30.481 & -34.414 & 95.375 & 0.739 \\
+soybean-linseed & 27.679 & -35.684 & 91.041 & 0.793 \\
+casein-sunflower & -5.333 & -71.087 & 60.421 & 1.000 \\
+\end{longtable}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\FunctionTok{par}\NormalTok{(}\AttributeTok{mar =} \FunctionTok{c}\NormalTok{(}\DecValTok{5}\NormalTok{, }\DecValTok{12}\NormalTok{, }\DecValTok{3}\NormalTok{, }\DecValTok{2}\NormalTok{))}
+\FunctionTok{plot}\NormalTok{(tk, }\AttributeTok{las =} \DecValTok{1}\NormalTok{, }\AttributeTok{cex.axis =} \FloatTok{0.7}\NormalTok{)}
+\end{Highlighting}
+\end{Shaded}
+
+\pandocbounded{\includegraphics[keepaspectratio]{chapters/bab-4_files/figure-pdf/unnamed-chunk-18-1.pdf}}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\FunctionTok{par}\NormalTok{(}\AttributeTok{mar =} \FunctionTok{c}\NormalTok{(}\DecValTok{5}\NormalTok{, }\DecValTok{4}\NormalTok{, }\DecValTok{4}\NormalTok{, }\DecValTok{2}\NormalTok{) }\SpecialCharTok{+} \FloatTok{0.1}\NormalTok{)}
+\end{Highlighting}
+\end{Shaded}
+
+\section{Pertanyaan Diskusi dan
+Jawaban}\label{pertanyaan-diskusi-dan-jawaban-3}
+
+\begin{enumerate}
+\def\labelenumi{\arabic{enumi}.}
+\item
+  \textbf{Apakah jenis pakan berpengaruh terhadap berat?}\\
+  Ya. Hasil ANOVA menunjukkan (F(5,65)=15,36), p \textless{} 0,001,
+  dengan (\eta\^{}2=0,54). Sekitar 54\% variasi berat dijelaskan oleh
+  jenis pakan. Welch ANOVA memberikan kesimpulan yang sama.
+\item
+  \textbf{Apakah asumsi terpenuhi?}\\
+  Residual kira-kira normal dan rasio SD terbesar/terkecil sekitar 1,7
+  (di bawah 2). Ukuran kelompok hampir seimbang (10--14), sehingga ANOVA
+  klasik layak digunakan.
+\item
+  \textbf{Pakan mana yang sebaiknya dipilih?}\\
+  Casein dan sunflower menghasilkan berat tertinggi dan tidak berbeda
+  signifikan satu sama lain (\texttt{p\ adj} = 1). Keduanya berbeda
+  signifikan dari horsebean. Keputusan antara casein dan sunflower dapat
+  didasarkan pada harga dan ketersediaan karena data tidak menunjukkan
+  perbedaan berat yang meyakinkan.
+\item
+  \textbf{Mengapa tidak cukup melaporkan ``ANOVA signifikan''?}\\
+  Karena ANOVA hanya menyatakan ada perbedaan di suatu tempat. Keputusan
+  praktis membutuhkan uji lanjut dan informasi besar selisih beserta
+  selang kepercayaannya.
+\end{enumerate}
+
+\bookmarksetup{startatroot}
+
+\chapter{Latihan Mandiri}\label{latihan-mandiri-3}
+
+\section{\texorpdfstring{Latihan Utama:
+\texttt{PlantGrowth}}{Latihan Utama: PlantGrowth}}\label{latihan-utama-plantgrowth}
+
+Dataset \texttt{PlantGrowth} berisi berat kering 30 tanaman dari tiga
+kelompok: kontrol (\texttt{ctrl}) dan dua perlakuan (\texttt{trt1},
+\texttt{trt2}).
+
+\subsection{Tugas 1: Ringkasan dan visualisasi per
+kelompok}\label{tugas-1-ringkasan-dan-visualisasi-per-kelompok}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\FunctionTok{tapply}\NormalTok{(PlantGrowth}\SpecialCharTok{$}\NormalTok{weight, PlantGrowth}\SpecialCharTok{$}\NormalTok{group, }\ControlFlowTok{function}\NormalTok{(v) \{}
+  \FunctionTok{round}\NormalTok{(}\FunctionTok{c}\NormalTok{(}\AttributeTok{n =} \FunctionTok{length}\NormalTok{(v), }\AttributeTok{Mean =} \FunctionTok{mean}\NormalTok{(v), }\AttributeTok{SD =} \FunctionTok{sd}\NormalTok{(v)), }\DecValTok{3}\NormalTok{)}
+\NormalTok{\})}
+\end{Highlighting}
+\end{Shaded}
+
+\begin{verbatim}
+$ctrl
+     n   Mean     SD 
+10.000  5.032  0.583 
+
+$trt1
+     n   Mean     SD 
+10.000  4.661  0.794 
+
+$trt2
+     n   Mean     SD 
+10.000  5.526  0.443 
+\end{verbatim}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\FunctionTok{boxplot}\NormalTok{(weight }\SpecialCharTok{\textasciitilde{}}\NormalTok{ group, }\AttributeTok{data =}\NormalTok{ PlantGrowth,}
+        \AttributeTok{col =} \FunctionTok{c}\NormalTok{(}\StringTok{"grey80"}\NormalTok{, }\StringTok{"\#fdae6b"}\NormalTok{, }\StringTok{"\#a1d99b"}\NormalTok{),}
+        \AttributeTok{ylab =} \StringTok{"Berat kering"}\NormalTok{, }\AttributeTok{main =} \StringTok{"PlantGrowth"}\NormalTok{)}
+\end{Highlighting}
+\end{Shaded}
+
+\pandocbounded{\includegraphics[keepaspectratio]{chapters/bab-4_files/figure-pdf/unnamed-chunk-19-1.pdf}}
+
+\subsection{Tugas 2: Hitung SSB, SSW, SST, dan F secara
+manual}\label{tugas-2-hitung-ssb-ssw-sst-dan-f-secara-manual}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\NormalTok{yp }\OtherTok{\textless{}{-}}\NormalTok{ PlantGrowth}\SpecialCharTok{$}\NormalTok{weight}
+\NormalTok{gp }\OtherTok{\textless{}{-}}\NormalTok{ PlantGrowth}\SpecialCharTok{$}\NormalTok{group}
+\NormalTok{mp }\OtherTok{\textless{}{-}} \FunctionTok{tapply}\NormalTok{(yp, gp, mean)}
+\NormalTok{np }\OtherTok{\textless{}{-}} \FunctionTok{tapply}\NormalTok{(yp, gp, length)}
+\NormalTok{gm }\OtherTok{\textless{}{-}} \FunctionTok{mean}\NormalTok{(yp)}
+
+\NormalTok{SST\_p }\OtherTok{\textless{}{-}} \FunctionTok{sum}\NormalTok{((yp }\SpecialCharTok{{-}}\NormalTok{ gm)}\SpecialCharTok{\^{}}\DecValTok{2}\NormalTok{)}
+\NormalTok{SSB\_p }\OtherTok{\textless{}{-}} \FunctionTok{sum}\NormalTok{(np }\SpecialCharTok{*}\NormalTok{ (mp }\SpecialCharTok{{-}}\NormalTok{ gm)}\SpecialCharTok{\^{}}\DecValTok{2}\NormalTok{)}
+\NormalTok{SSW\_p }\OtherTok{\textless{}{-}} \FunctionTok{sum}\NormalTok{((yp }\SpecialCharTok{{-}}\NormalTok{ mp[gp])}\SpecialCharTok{\^{}}\DecValTok{2}\NormalTok{)}
+
+\NormalTok{k\_p }\OtherTok{\textless{}{-}} \FunctionTok{nlevels}\NormalTok{(gp)}
+\NormalTok{N\_p }\OtherTok{\textless{}{-}} \FunctionTok{length}\NormalTok{(yp)}
+\NormalTok{dfB\_p }\OtherTok{\textless{}{-}}\NormalTok{ k\_p }\SpecialCharTok{{-}} \DecValTok{1}
+\NormalTok{dfW\_p }\OtherTok{\textless{}{-}}\NormalTok{ N\_p }\SpecialCharTok{{-}}\NormalTok{ k\_p}
+\NormalTok{MSB\_p }\OtherTok{\textless{}{-}}\NormalTok{ SSB\_p }\SpecialCharTok{/}\NormalTok{ dfB\_p}
+\NormalTok{MSW\_p }\OtherTok{\textless{}{-}}\NormalTok{ SSW\_p }\SpecialCharTok{/}\NormalTok{ dfW\_p}
+\NormalTok{F\_p }\OtherTok{\textless{}{-}}\NormalTok{ MSB\_p }\SpecialCharTok{/}\NormalTok{ MSW\_p}
+\NormalTok{p\_p }\OtherTok{\textless{}{-}} \DecValTok{1} \SpecialCharTok{{-}} \FunctionTok{pf}\NormalTok{(F\_p, dfB\_p, dfW\_p)}
+
+\FunctionTok{c}\NormalTok{(}\AttributeTok{SST =}\NormalTok{ SST\_p, }\AttributeTok{SSB =}\NormalTok{ SSB\_p, }\AttributeTok{SSW =}\NormalTok{ SSW\_p,}
+  \AttributeTok{F =}\NormalTok{ F\_p, }\AttributeTok{p\_value =}\NormalTok{ p\_p,}
+  \AttributeTok{eta\_kuadrat =}\NormalTok{ SSB\_p }\SpecialCharTok{/}\NormalTok{ SST\_p)}
+\end{Highlighting}
+\end{Shaded}
+
+\begin{verbatim}
+        SST         SSB         SSW           F     p_value eta_kuadrat 
+14.25843000  3.76634000 10.49209000  4.84608786  0.01590996  0.26414830 
+\end{verbatim}
+
+\subsection{\texorpdfstring{Tugas 3: Periksa dengan \texttt{aov()} dan
+periksa
+asumsi}{Tugas 3: Periksa dengan aov() dan periksa asumsi}}\label{tugas-3-periksa-dengan-aov-dan-periksa-asumsi}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\NormalTok{model\_pg }\OtherTok{\textless{}{-}} \FunctionTok{aov}\NormalTok{(weight }\SpecialCharTok{\textasciitilde{}}\NormalTok{ group, }\AttributeTok{data =}\NormalTok{ PlantGrowth)}
+\FunctionTok{summary}\NormalTok{(model\_pg)}
+\end{Highlighting}
+\end{Shaded}
+
+\begin{verbatim}
+            Df Sum Sq Mean Sq F value Pr(>F)  
+group        2  3.766  1.8832   4.846 0.0159 *
+Residuals   27 10.492  0.3886                 
+---
+Signif. codes:  0 '***' 0.001 '**' 0.01 '*' 0.05 '.' 0.1 ' ' 1
+\end{verbatim}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\FunctionTok{par}\NormalTok{(}\AttributeTok{mfrow =} \FunctionTok{c}\NormalTok{(}\DecValTok{1}\NormalTok{, }\DecValTok{2}\NormalTok{))}
+\FunctionTok{qqnorm}\NormalTok{(}\FunctionTok{residuals}\NormalTok{(model\_pg), }\AttributeTok{pch =} \DecValTok{16}\NormalTok{, }\AttributeTok{main =} \StringTok{"QQ{-}plot residual PlantGrowth"}\NormalTok{)}
+\FunctionTok{qqline}\NormalTok{(}\FunctionTok{residuals}\NormalTok{(model\_pg), }\AttributeTok{col =} \StringTok{"firebrick"}\NormalTok{, }\AttributeTok{lwd =} \DecValTok{2}\NormalTok{)}
+\FunctionTok{plot}\NormalTok{(}\FunctionTok{fitted}\NormalTok{(model\_pg), }\FunctionTok{residuals}\NormalTok{(model\_pg), }\AttributeTok{pch =} \DecValTok{16}\NormalTok{,}
+     \AttributeTok{xlab =} \StringTok{"Fitted"}\NormalTok{, }\AttributeTok{ylab =} \StringTok{"Residual"}\NormalTok{,}
+     \AttributeTok{main =} \StringTok{"Residual vs fitted"}\NormalTok{)}
+\FunctionTok{abline}\NormalTok{(}\AttributeTok{h =} \DecValTok{0}\NormalTok{, }\AttributeTok{lty =} \DecValTok{2}\NormalTok{)}
+\end{Highlighting}
+\end{Shaded}
+
+\pandocbounded{\includegraphics[keepaspectratio]{chapters/bab-4_files/figure-pdf/unnamed-chunk-21-1.pdf}}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\FunctionTok{par}\NormalTok{(}\AttributeTok{mfrow =} \FunctionTok{c}\NormalTok{(}\DecValTok{1}\NormalTok{, }\DecValTok{1}\NormalTok{))}
+
+\NormalTok{sd\_pg }\OtherTok{\textless{}{-}} \FunctionTok{tapply}\NormalTok{(PlantGrowth}\SpecialCharTok{$}\NormalTok{weight, PlantGrowth}\SpecialCharTok{$}\NormalTok{group, sd)}
+\FunctionTok{round}\NormalTok{(}\FunctionTok{max}\NormalTok{(sd\_pg) }\SpecialCharTok{/} \FunctionTok{min}\NormalTok{(sd\_pg), }\DecValTok{2}\NormalTok{)}
+\end{Highlighting}
+\end{Shaded}
+
+\begin{verbatim}
+[1] 1.79
+\end{verbatim}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\FunctionTok{bartlett.test}\NormalTok{(weight }\SpecialCharTok{\textasciitilde{}}\NormalTok{ group, }\AttributeTok{data =}\NormalTok{ PlantGrowth)}
+\end{Highlighting}
+\end{Shaded}
+
+\begin{verbatim}
+
+    Bartlett test of homogeneity of variances
+
+data:  weight by group
+Bartlett's K-squared = 2.8786, df = 2, p-value = 0.2371
+\end{verbatim}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\FunctionTok{oneway.test}\NormalTok{(weight }\SpecialCharTok{\textasciitilde{}}\NormalTok{ group, }\AttributeTok{data =}\NormalTok{ PlantGrowth)}
+\end{Highlighting}
+\end{Shaded}
+
+\begin{verbatim}
+
+    One-way analysis of means (not assuming equal variances)
+
+data:  weight and group
+F = 5.181, num df = 2.000, denom df = 17.128, p-value = 0.01739
+\end{verbatim}
+
+\subsection{Tugas 4: Uji lanjut Tukey
+HSD}\label{tugas-4-uji-lanjut-tukey-hsd}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\NormalTok{tk\_pg }\OtherTok{\textless{}{-}} \FunctionTok{TukeyHSD}\NormalTok{(model\_pg)}
+\NormalTok{tk\_pg}
+\end{Highlighting}
+\end{Shaded}
+
+\begin{verbatim}
+  Tukey multiple comparisons of means
+    95% family-wise confidence level
+
+Fit: aov(formula = weight ~ group, data = PlantGrowth)
+
+$group
+            diff        lwr       upr     p adj
+trt1-ctrl -0.371 -1.0622161 0.3202161 0.3908711
+trt2-ctrl  0.494 -0.1972161 1.1852161 0.1979960
+trt2-trt1  0.865  0.1737839 1.5562161 0.0120064
+\end{verbatim}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\FunctionTok{plot}\NormalTok{(tk\_pg, }\AttributeTok{las =} \DecValTok{1}\NormalTok{)}
+\end{Highlighting}
+\end{Shaded}
+
+\pandocbounded{\includegraphics[keepaspectratio]{chapters/bab-4_files/figure-pdf/unnamed-chunk-22-1.pdf}}
+
+\subsection{Tugas 5: Tuliskan
+kesimpulan}\label{tugas-5-tuliskan-kesimpulan}
+
+Tuliskan kesimpulan berdasarkan hasil ANOVA dan Tukey HSD. Pastikan
+kesimpulan menjawab apakah terdapat perbedaan rata-rata berat kering
+tanaman di antara ketiga kelompok dan pasangan kelompok mana yang
+berbeda signifikan.
+
+\subsection{\texorpdfstring{Tugas 6 (Tantangan): \texttt{InsectSprays}
+dan pelanggaran
+asumsi}{Tugas 6 (Tantangan): InsectSprays dan pelanggaran asumsi}}\label{tugas-6-tantangan-insectsprays-dan-pelanggaran-asumsi}
+
+Data \texttt{InsectSprays} berisi jumlah serangga yang tersisa setelah
+enam jenis insektisida digunakan.
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\FunctionTok{data}\NormalTok{(InsectSprays)}
+\FunctionTok{tapply}\NormalTok{(InsectSprays}\SpecialCharTok{$}\NormalTok{count, InsectSprays}\SpecialCharTok{$}\NormalTok{spray, }\ControlFlowTok{function}\NormalTok{(v) \{}
+  \FunctionTok{round}\NormalTok{(}\FunctionTok{c}\NormalTok{(}\AttributeTok{n =} \FunctionTok{length}\NormalTok{(v), }\AttributeTok{Mean =} \FunctionTok{mean}\NormalTok{(v), }\AttributeTok{SD =} \FunctionTok{sd}\NormalTok{(v)), }\DecValTok{2}\NormalTok{)}
+\NormalTok{\})}
+\end{Highlighting}
+\end{Shaded}
+
+\begin{verbatim}
+$A
+    n  Mean    SD 
+12.00 14.50  4.72 
+
+$B
+    n  Mean    SD 
+12.00 15.33  4.27 
+
+$C
+    n  Mean    SD 
+12.00  2.08  1.98 
+
+$D
+    n  Mean    SD 
+12.00  4.92  2.50 
+
+$E
+    n  Mean    SD 
+12.00  3.50  1.73 
+
+$F
+    n  Mean    SD 
+12.00 16.67  6.21 
+\end{verbatim}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\FunctionTok{boxplot}\NormalTok{(count }\SpecialCharTok{\textasciitilde{}}\NormalTok{ spray, }\AttributeTok{data =}\NormalTok{ InsectSprays,}
+        \AttributeTok{col =} \StringTok{"lightblue"}\NormalTok{, }\AttributeTok{ylab =} \StringTok{"Jumlah serangga"}\NormalTok{,}
+        \AttributeTok{main =} \StringTok{"InsectSprays"}\NormalTok{)}
+\end{Highlighting}
+\end{Shaded}
+
+\pandocbounded{\includegraphics[keepaspectratio]{chapters/bab-4_files/figure-pdf/unnamed-chunk-23-1.pdf}}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\NormalTok{sd\_is }\OtherTok{\textless{}{-}} \FunctionTok{tapply}\NormalTok{(InsectSprays}\SpecialCharTok{$}\NormalTok{count, InsectSprays}\SpecialCharTok{$}\NormalTok{spray, sd)}
+\FunctionTok{round}\NormalTok{(}\FunctionTok{max}\NormalTok{(sd\_is) }\SpecialCharTok{/} \FunctionTok{min}\NormalTok{(sd\_is), }\DecValTok{2}\NormalTok{)}
+\end{Highlighting}
+\end{Shaded}
+
+\begin{verbatim}
+[1] 3.59
+\end{verbatim}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\FunctionTok{summary}\NormalTok{(}\FunctionTok{aov}\NormalTok{(count }\SpecialCharTok{\textasciitilde{}}\NormalTok{ spray, }\AttributeTok{data =}\NormalTok{ InsectSprays))}
+\end{Highlighting}
+\end{Shaded}
+
+\begin{verbatim}
+            Df Sum Sq Mean Sq F value Pr(>F)    
+spray        5   2669   533.8    34.7 <2e-16 ***
+Residuals   66   1015    15.4                   
+---
+Signif. codes:  0 '***' 0.001 '**' 0.01 '*' 0.05 '.' 0.1 ' ' 1
+\end{verbatim}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\FunctionTok{oneway.test}\NormalTok{(count }\SpecialCharTok{\textasciitilde{}}\NormalTok{ spray, }\AttributeTok{data =}\NormalTok{ InsectSprays)}
+\end{Highlighting}
+\end{Shaded}
+
+\begin{verbatim}
+
+    One-way analysis of means (not assuming equal variances)
+
+data:  count and spray
+F = 36.065, num df = 5.000, denom df = 30.043, p-value = 7.999e-12
+\end{verbatim}
+
+Rasio SD pada skala asli dapat jauh di atas 2. Kelompok dengan mean
+besar juga cenderung memiliki varians besar, yang umum pada data
+hitungan. Salah satu pendekatan adalah Welch ANOVA atau transformasi
+akar kuadrat.
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\FunctionTok{par}\NormalTok{(}\AttributeTok{mfrow =} \FunctionTok{c}\NormalTok{(}\DecValTok{1}\NormalTok{, }\DecValTok{2}\NormalTok{))}
+\FunctionTok{boxplot}\NormalTok{(count }\SpecialCharTok{\textasciitilde{}}\NormalTok{ spray, }\AttributeTok{data =}\NormalTok{ InsectSprays,}
+        \AttributeTok{col =} \StringTok{"lightblue"}\NormalTok{, }\AttributeTok{main =} \StringTok{"Skala asli"}\NormalTok{, }\AttributeTok{ylab =} \StringTok{"count"}\NormalTok{)}
+\FunctionTok{boxplot}\NormalTok{(}\FunctionTok{sqrt}\NormalTok{(count) }\SpecialCharTok{\textasciitilde{}}\NormalTok{ spray, }\AttributeTok{data =}\NormalTok{ InsectSprays,}
+        \AttributeTok{col =} \StringTok{"lightgreen"}\NormalTok{, }\AttributeTok{main =} \StringTok{"Akar kuadrat"}\NormalTok{, }\AttributeTok{ylab =} \StringTok{"sqrt(count)"}\NormalTok{)}
+\end{Highlighting}
+\end{Shaded}
+
+\pandocbounded{\includegraphics[keepaspectratio]{chapters/bab-4_files/figure-pdf/unnamed-chunk-24-1.pdf}}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\FunctionTok{par}\NormalTok{(}\AttributeTok{mfrow =} \FunctionTok{c}\NormalTok{(}\DecValTok{1}\NormalTok{, }\DecValTok{1}\NormalTok{))}
+
+\FunctionTok{round}\NormalTok{(}
+  \FunctionTok{max}\NormalTok{(}\FunctionTok{tapply}\NormalTok{(}\FunctionTok{sqrt}\NormalTok{(InsectSprays}\SpecialCharTok{$}\NormalTok{count), InsectSprays}\SpecialCharTok{$}\NormalTok{spray, sd)) }\SpecialCharTok{/}
+  \FunctionTok{min}\NormalTok{(}\FunctionTok{tapply}\NormalTok{(}\FunctionTok{sqrt}\NormalTok{(InsectSprays}\SpecialCharTok{$}\NormalTok{count), InsectSprays}\SpecialCharTok{$}\NormalTok{spray, sd)),}
+  \DecValTok{2}
+\NormalTok{)}
+\end{Highlighting}
+\end{Shaded}
+
+\begin{verbatim}
+[1] 1.54
+\end{verbatim}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\FunctionTok{oneway.test}\NormalTok{(count }\SpecialCharTok{\textasciitilde{}}\NormalTok{ spray, }\AttributeTok{data =}\NormalTok{ InsectSprays)}
+\end{Highlighting}
+\end{Shaded}
+
+\begin{verbatim}
+
+    One-way analysis of means (not assuming equal variances)
+
+data:  count and spray
+F = 36.065, num df = 5.000, denom df = 30.043, p-value = 7.999e-12
+\end{verbatim}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\FunctionTok{summary}\NormalTok{(}\FunctionTok{aov}\NormalTok{(}\FunctionTok{sqrt}\NormalTok{(count) }\SpecialCharTok{\textasciitilde{}}\NormalTok{ spray, }\AttributeTok{data =}\NormalTok{ InsectSprays))}
+\end{Highlighting}
+\end{Shaded}
+
+\begin{verbatim}
+            Df Sum Sq Mean Sq F value Pr(>F)    
+spray        5  88.44  17.688    44.8 <2e-16 ***
+Residuals   66  26.06   0.395                   
+---
+Signif. codes:  0 '***' 0.001 '**' 0.01 '*' 0.05 '.' 0.1 ' ' 1
+\end{verbatim}
+
+Pada skala asli, rasio SD jauh di atas 2. Dua solusi yang dibahas adalah
+Welch ANOVA atau transformasi akar kuadrat yang dapat menstabilkan
+varians. Keduanya menunjukkan perbedaan yang sangat signifikan
+antarjenis insektisida.
+
+\section{\texorpdfstring{Latihan Tambahan
+(\emph{Self-Check})}{Latihan Tambahan (Self-Check)}}\label{latihan-tambahan-self-check-3}
+
+Kerjakan soal berikut secara mandiri sebelum melihat kunci jawaban pada
+komentar kode.
+
+\textbf{Soal A.} Lengkapi tabel ANOVA: (k=4) kelompok, (N=40), SSB =
+360, SST = 1.260. Hitung df, MS, F, dan keputusan pada (\alpha=0,05).
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\CommentTok{\# Kunci jawaban:}
+\CommentTok{\# SSW = 1260 {-} 360 = 900}
+\CommentTok{\# dfB = 3; dfW = 36; dfT = 39}
+\CommentTok{\# MSB = 120; MSW = 25; F = 4.8}
+\FunctionTok{qf}\NormalTok{(}\FloatTok{0.95}\NormalTok{, }\DecValTok{3}\NormalTok{, }\DecValTok{36}\NormalTok{)       }\CommentTok{\# F kritis sekitar 2.87}
+\end{Highlighting}
+\end{Shaded}
+
+\begin{verbatim}
+[1] 2.866266
+\end{verbatim}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\DecValTok{1} \SpecialCharTok{{-}} \FunctionTok{pf}\NormalTok{(}\FloatTok{4.8}\NormalTok{, }\DecValTok{3}\NormalTok{, }\DecValTok{36}\NormalTok{)    }\CommentTok{\# p sekitar 0.0065}
+\end{Highlighting}
+\end{Shaded}
+
+\begin{verbatim}
+[1] 0.006499298
+\end{verbatim}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\DecValTok{360} \SpecialCharTok{/} \DecValTok{1260}            \CommentTok{\# eta kuadrat sekitar 0.286}
+\end{Highlighting}
+\end{Shaded}
+
+\begin{verbatim}
+[1] 0.2857143
+\end{verbatim}
+
+\textbf{Soal B.} Mengapa (H\_1) pada ANOVA tidak boleh ditulis
+``(\mu\_1\ne\mu\_2\ne\mu\_3)''?
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\CommentTok{\# Kunci jawaban:}
+\CommentTok{\# Karena H1 ANOVA hanya menyatakan setidaknya satu mean berbeda.}
+\CommentTok{\# Penulisan tersebut menyiratkan semua mean berbeda satu sama lain,}
+\CommentTok{\# padahal ANOVA signifikan bisa terjadi walaupun hanya satu kelompok}
+\CommentTok{\# yang berbeda dari kelompok lainnya.}
+\end{Highlighting}
+\end{Shaded}
+
+\textbf{Soal C.} Dua sampel: (n\_1=13), (s\_1=8,2); (n\_2=16),
+(s\_2=4,9). Uji kesamaan varians dua arah pada (\alpha=0,05).
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\NormalTok{F }\OtherTok{\textless{}{-}} \FloatTok{8.2}\SpecialCharTok{\^{}}\DecValTok{2} \SpecialCharTok{/} \FloatTok{4.9}\SpecialCharTok{\^{}}\DecValTok{2}
+\FunctionTok{qf}\NormalTok{(}\FloatTok{0.975}\NormalTok{, }\DecValTok{12}\NormalTok{, }\DecValTok{15}\NormalTok{)       }\CommentTok{\# F kritis atas}
+\end{Highlighting}
+\end{Shaded}
+
+\begin{verbatim}
+[1] 2.963282
+\end{verbatim}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\DecValTok{2} \SpecialCharTok{*}\NormalTok{ (}\DecValTok{1} \SpecialCharTok{{-}} \FunctionTok{pf}\NormalTok{(F, }\DecValTok{12}\NormalTok{, }\DecValTok{15}\NormalTok{)) }\CommentTok{\# p{-}value}
+\end{Highlighting}
+\end{Shaded}
+
+\begin{verbatim}
+[1] 0.06267292
+\end{verbatim}
+
+\textbf{Soal D.} Seorang peneliti membandingkan lima kelompok. ANOVA
+menghasilkan p = 0,21, tetapi ia tetap menjalankan uji t untuk semua
+pasangan dan melaporkan satu pasangan dengan p = 0,03 sebagai ``temuan
+penting''. Kritik praktik ini.
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\CommentTok{\# Kunci jawaban:}
+\CommentTok{\# 1. ANOVA tidak menolak H0, sehingga tidak ada dasar melakukan uji lanjut.}
+\CommentTok{\# 2. Sepuluh uji t tanpa koreksi memberi peluang minimal satu false positive}
+\CommentTok{\#    sekitar 40\%.}
+\CommentTok{\# 3. p = 0.03 tidak signifikan setelah koreksi Bonferroni:}
+\CommentTok{\#    0.05 / 10 = 0.005. Ini merupakan p{-}hacking.}
+\end{Highlighting}
+\end{Shaded}
+
+\bookmarksetup{startatroot}
+
+\chapter{Kesalahan Umum dalam Uji F dan
+ANOVA}\label{kesalahan-umum-dalam-uji-f-dan-anova}
+
+\begin{enumerate}
+\def\labelenumi{\arabic{enumi}.}
+\tightlist
+\item
+  Melakukan banyak uji t alih-alih ANOVA sehingga kesalahan Tipe I
+  keseluruhan melonjak.
+\item
+  Menafsirkan ANOVA signifikan sebagai ``semua mean berbeda''. Yang
+  benar: setidaknya satu mean berbeda.
+\item
+  Berhenti pada ANOVA tanpa uji lanjut, padahal keputusan praktis
+  membutuhkan informasi pasangan mana yang berbeda.
+\item
+  Melakukan uji lanjut ketika ANOVA tidak signifikan; ini merupakan
+  bentuk \emph{p-hacking}.
+\item
+  Memakai uji F dua varians sebagai gerbang pemilihan uji t. Uji F peka
+  terhadap ketidaknormalan; gunakan Welch.
+\item
+  Mengabaikan asumsi kesamaan varians pada data hitungan atau data
+  menceng; gunakan Welch ANOVA atau transformasi.
+\item
+  Memeriksa normalitas data mentah gabungan alih-alih residual per
+  kelompok.
+\item
+  Hanya melaporkan p-value. Sertakan F, dua derajat bebas, (\eta\^{}2),
+  serta selisih mean dengan CI.
+\item
+  Menyebut ANOVA pada data observasional sebagai bukti sebab-akibat.
+  Tanpa pengacakan, perbedaan kelompok bisa disebabkan
+  \emph{confounding}.
+\item
+  Salah menulis derajat bebas. F selalu dilaporkan dengan dua df:
+  (F(k-1,N-k)).
+\end{enumerate}
+
+\bookmarksetup{startatroot}
+
+\chapter{Cheat Sheet: Fungsi R yang
+Digunakan}\label{cheat-sheet-fungsi-r-yang-digunakan-3}
+
+{\def\LTcaptype{none} % do not increment counter
+\begin{longtable}[]{@{}
+  >{\raggedright\arraybackslash}p{(\linewidth - 2\tabcolsep) * \real{0.5000}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 2\tabcolsep) * \real{0.5000}}@{}}
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+Fungsi
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Kegunaan
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+\texttt{var.test(x,\ y)} & Uji F kesamaan dua varians \\
+\texttt{df()}, \texttt{pf()}, \texttt{qf()} & Kepadatan, peluang, dan
+nilai kritis distribusi F \\
+\texttt{aov(y\ \textasciitilde{}\ g,\ data)} & One-Way ANOVA \\
+\texttt{summary(model)} & Tabel ANOVA (Df, Sum Sq, Mean Sq, F value,
+Pr(\textgreater F)) \\
+\texttt{summary(model){[}{[}1{]}{]}{[}{[}"F\ value"{]}{]}} & Mengambil
+nilai F dari tabel \\
+\texttt{residuals(model)}, \texttt{fitted(model)} & Residual dan nilai
+fitted (mean kelompok) \\
+\texttt{qqnorm()}, \texttt{qqline()} & Memeriksa normalitas residual \\
+\texttt{bartlett.test(y\ \textasciitilde{}\ g)} & Uji kesamaan varians
+beberapa kelompok \\
+\texttt{oneway.test(y\ \textasciitilde{}\ g)} & Welch ANOVA (tanpa
+asumsi varians sama) \\
+\texttt{TukeyHSD(model)} / \texttt{plot(TukeyHSD(model))} & Uji lanjut
+Tukey HSD dan grafiknya \\
+\texttt{pairwise.t.test(y,\ g,\ p.adjust.method)} & Uji t semua pasangan
+dengan/tanpa koreksi \\
+\texttt{reorder(g,\ y,\ FUN\ =\ median)} & Mengurutkan level faktor
+menurut median \\
+\texttt{droplevels(df)} & Membuang level faktor yang tidak terpakai \\
+\texttt{choose(k,\ 2)} & Banyaknya pasangan dari k kelompok \\
+\end{longtable}
+}
+
+\bookmarksetup{startatroot}
+
+\chapter{Glosarium Istilah}\label{glosarium-istilah-3}
+
+{\def\LTcaptype{none} % do not increment counter
+\begin{longtable}[]{@{}
+  >{\raggedright\arraybackslash}p{(\linewidth - 2\tabcolsep) * \real{0.5000}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 2\tabcolsep) * \real{0.5000}}@{}}
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+Istilah
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Definisi singkat
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+Distribusi F & Distribusi rasio dua varians; positif dan menjulur ke
+kanan \\
+Uji F Dua Varians & Uji (H\_0:\sigma\_1\textsuperscript{2=\sigma\_2}2)
+dengan (F=s\_1\textsuperscript{2/s\_2}2) \\
+ANOVA & Analisis varians untuk menguji kesamaan beberapa mean \\
+Faktor / Taraf & Variabel kategorik pengelompok /
+kategori-kategorinya \\
+Grand Mean & Mean seluruh observasi \\
+SST & Jumlah kuadrat total \\
+SSB & Jumlah kuadrat antarkelompok \\
+SSW (SSE) & Jumlah kuadrat dalam kelompok (residual) \\
+Mean Square (MS) & SS dibagi derajat bebasnya \\
+Statistik F (ANOVA) & (MSB/MSW); rasio sinyal terhadap derau \\
+Residual & Selisih observasi dengan mean kelompoknya \\
+Welch ANOVA & ANOVA tanpa asumsi kesamaan varians \\
+Eta Squared ((\eta\^{}2)) & Proporsi variasi total yang dijelaskan oleh
+faktor \\
+Post-hoc & Uji lanjut setelah ANOVA untuk menemukan pasangan yang
+berbeda \\
+Tukey HSD & Uji lanjut semua pasangan dengan kendali kesalahan Tipe I
+keseluruhan \\
+Familywise Error Rate & Peluang setidaknya satu kesalahan Tipe I dalam
+sekumpulan uji \\
+\end{longtable}
+}
+
+\bookmarksetup{startatroot}
+
+\chapter{Rangkuman dan Kesimpulan}\label{rangkuman-dan-kesimpulan-3}
+
+\begin{enumerate}
+\def\labelenumi{\arabic{enumi}.}
+\tightlist
+\item
+  Banyak uji t menggelembungkan kesalahan Tipe I; ANOVA menguji kesamaan
+  (k) mean dengan satu uji.
+\item
+  Distribusi F adalah distribusi rasio dua varians. Uji F dua varians
+  ada, tetapi sangat peka terhadap ketidaknormalan.
+\item
+  ANOVA membandingkan variasi antarkelompok dengan variasi dalam
+  kelompok: (SST=SSB+SSW) dan (F=MSB/MSW).
+\item
+  Asumsi ANOVA adalah independensi, normalitas residual, dan kesamaan
+  varians. Jika varians berbeda, gunakan Welch ANOVA atau transformasi.
+\item
+  ANOVA signifikan hanya berarti ada perbedaan di suatu tempat.
+  Lanjutkan dengan Tukey HSD dan laporkan (\eta\^{}2) serta selisih mean
+  dengan CI.
+\end{enumerate}
+
+\textbf{Jembatan ke sesi berikutnya:} bagaimana jika ada dua faktor
+sekaligus, misalnya jenis suplemen dan dosis pada \texttt{ToothGrowth}?
+Pertemuan 13 membahas Two-Way ANOVA, termasuk konsep interaksi: efek
+satu faktor yang bergantung pada taraf faktor lainnya.
+
+\bookmarksetup{startatroot}
+
+\chapter{Referensi Pendukung}\label{referensi-pendukung-3}
+
+\begin{itemize}
+\tightlist
+\item
+  Modul/slide perkuliahan \emph{Introduction to Statistics (SDT-1102)}
+  -- Pertemuan 12: Uji F dan One-Way ANOVA.
+\item
+  Montgomery, D. C. \emph{Design and Analysis of Experiments}. Wiley
+  (bab tentang eksperimen satu faktor).
+\item
+  Buku teks pengantar statistika pada bab \emph{Analysis of Variance}.
+\item
+  Dokumentasi resmi R: \texttt{?aov}, \texttt{?var.test},
+  \texttt{?oneway.test}, \texttt{?TukeyHSD}, \texttt{?chickwts},
+  \texttt{?PlantGrowth}, dan \texttt{?InsectSprays}.
+\end{itemize}
+
+\bookmarksetup{startatroot}
+
+\chapter{Praktikum: Two-Way ANOVA}\label{praktikum-two-way-anova}
+
+Pengantar Statistika (SDT-1102)
+
+\hfill\break
+
+Muhammad Kholif Addayyan
+
+LinkedIn {\textbar{}} GitHub {\textbar{}} Email
+
+Menempuh pendidikan di bidang Sains Data di Institut Teknologi Sains
+Bandung (ITSB), dengan ketertarikan pada Data Science, Data Analytics,
+dan pengembangan solusi berbasis data. Memiliki semangat untuk terus
+belajar, bereksplorasi, dan mengembangkan kemampuan di dunia teknologi
+dan data.
+
+\begin{center}\rule{0.5\linewidth}{0.5pt}\end{center}
+
+\bookmarksetup{startatroot}
+
+\chapter{Konsep Desain Faktorial}\label{konsep-desain-faktorial}
+
+Two-Way ANOVA menganalisis dua faktor kategorik sekaligus terhadap satu
+variabel dependen numerik. Contohnya, tim pemasaran ingin mengetahui
+apakah format iklan (video atau gambar) dan platform (Instagram, TikTok,
+YouTube) memengaruhi tingkat klik (\emph{click-through rate}/CTR), serta
+apakah pengaruh format iklan bergantung pada platform.
+
+{\def\LTcaptype{none} % do not increment counter
+\begin{longtable}[]{@{}
+  >{\raggedright\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.3333}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.3333}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.3333}}@{}}
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+Istilah
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Arti
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Contoh iklan
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+Variabel dependen & Variabel numerik yang diukur & CTR (\%) \\
+Faktor A & Faktor kategorik pertama & Format: Gambar, Video \\
+Faktor B & Faktor kategorik kedua & Platform: Instagram, TikTok,
+YouTube \\
+Sel & Satu kombinasi taraf A dan B & Video--TikTok \\
+Replikasi & Banyak observasi per sel & 5 kampanye per kombinasi \\
+Desain seimbang & Semua sel memiliki ukuran sama & 2 × 3 × 5 = 30
+observasi \\
+\end{longtable}
+}
+
+Desain ini disebut faktorial 2 × 3 karena dua taraf format
+dikombinasikan dengan tiga taraf platform.
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\FunctionTok{set.seed}\NormalTok{(}\DecValTok{1301}\NormalTok{)}
+
+\NormalTok{iklan }\OtherTok{\textless{}{-}} \FunctionTok{expand.grid}\NormalTok{(}
+  \AttributeTok{ulangan =} \DecValTok{1}\SpecialCharTok{:}\DecValTok{5}\NormalTok{,}
+  \AttributeTok{platform =} \FunctionTok{c}\NormalTok{(}\StringTok{"Instagram"}\NormalTok{, }\StringTok{"TikTok"}\NormalTok{, }\StringTok{"YouTube"}\NormalTok{),}
+  \AttributeTok{format =} \FunctionTok{c}\NormalTok{(}\StringTok{"Gambar"}\NormalTok{, }\StringTok{"Video"}\NormalTok{)}
+\NormalTok{)}
+\NormalTok{iklan }\OtherTok{\textless{}{-}}\NormalTok{ iklan[, }\FunctionTok{c}\NormalTok{(}\StringTok{"format"}\NormalTok{, }\StringTok{"platform"}\NormalTok{, }\StringTok{"ulangan"}\NormalTok{)]}
+
+\NormalTok{mean\_sel }\OtherTok{\textless{}{-}} \FunctionTok{matrix}\NormalTok{(}
+  \FunctionTok{c}\NormalTok{(}\FloatTok{2.4}\NormalTok{, }\FloatTok{2.1}\NormalTok{, }\FloatTok{1.8}\NormalTok{,}
+    \FloatTok{2.6}\NormalTok{, }\FloatTok{3.9}\NormalTok{, }\FloatTok{2.9}\NormalTok{),}
+  \AttributeTok{nrow =} \DecValTok{2}\NormalTok{, }\AttributeTok{byrow =} \ConstantTok{TRUE}\NormalTok{,}
+  \AttributeTok{dimnames =} \FunctionTok{list}\NormalTok{(}
+    \FunctionTok{c}\NormalTok{(}\StringTok{"Gambar"}\NormalTok{, }\StringTok{"Video"}\NormalTok{),}
+    \FunctionTok{c}\NormalTok{(}\StringTok{"Instagram"}\NormalTok{, }\StringTok{"TikTok"}\NormalTok{, }\StringTok{"YouTube"}\NormalTok{)}
+\NormalTok{  )}
+\NormalTok{)}
+
+\NormalTok{iklan}\SpecialCharTok{$}\NormalTok{ctr }\OtherTok{\textless{}{-}} \FunctionTok{round}\NormalTok{(}
+\NormalTok{  mean\_sel[}\FunctionTok{cbind}\NormalTok{(}\FunctionTok{as.character}\NormalTok{(iklan}\SpecialCharTok{$}\NormalTok{format),}
+                 \FunctionTok{as.character}\NormalTok{(iklan}\SpecialCharTok{$}\NormalTok{platform))] }\SpecialCharTok{+}
+    \FunctionTok{rnorm}\NormalTok{(}\FunctionTok{nrow}\NormalTok{(iklan), }\DecValTok{0}\NormalTok{, }\FloatTok{0.35}\NormalTok{),}
+  \DecValTok{2}
+\NormalTok{)}
+
+\FunctionTok{head}\NormalTok{(iklan)}
+\end{Highlighting}
+\end{Shaded}
+
+\begin{verbatim}
+  format  platform ulangan  ctr
+1 Gambar Instagram       1 2.46
+2 Gambar Instagram       2 2.28
+3 Gambar Instagram       3 2.52
+4 Gambar Instagram       4 2.66
+5 Gambar Instagram       5 1.83
+6 Gambar    TikTok       1 2.26
+\end{verbatim}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\FunctionTok{table}\NormalTok{(iklan}\SpecialCharTok{$}\NormalTok{format, iklan}\SpecialCharTok{$}\NormalTok{platform)}
+\end{Highlighting}
+\end{Shaded}
+
+\begin{verbatim}
+        
+         Instagram TikTok YouTube
+  Gambar         5      5       5
+  Video          5      5       5
+\end{verbatim}
+
+\bookmarksetup{startatroot}
+
+\chapter{Efek Utama dan Efek
+Interaksi}\label{efek-utama-dan-efek-interaksi}
+
+\section{Tabel Mean Sel dan Mean
+Marginal}\label{tabel-mean-sel-dan-mean-marginal}
+
+\begin{itemize}
+\tightlist
+\item
+  \textbf{Efek utama format:} membandingkan mean marginal setiap format,
+  dirata-ratakan pada seluruh platform.
+\item
+  \textbf{Efek utama platform:} membandingkan mean marginal setiap
+  platform, dirata-ratakan pada kedua format.
+\item
+  \textbf{Efek interaksi:} memeriksa apakah selisih antara video dan
+  gambar sama pada setiap platform.
+\end{itemize}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\NormalTok{tab\_mean }\OtherTok{\textless{}{-}} \FunctionTok{tapply}\NormalTok{(iklan}\SpecialCharTok{$}\NormalTok{ctr,}
+                   \FunctionTok{list}\NormalTok{(iklan}\SpecialCharTok{$}\NormalTok{format, iklan}\SpecialCharTok{$}\NormalTok{platform), mean)}
+
+\NormalTok{tab\_lengkap }\OtherTok{\textless{}{-}} \FunctionTok{rbind}\NormalTok{(}
+  \FunctionTok{cbind}\NormalTok{(tab\_mean, }\AttributeTok{Mean\_format =} \FunctionTok{rowMeans}\NormalTok{(tab\_mean)),}
+  \AttributeTok{Mean\_platform =} \FunctionTok{c}\NormalTok{(}\FunctionTok{colMeans}\NormalTok{(tab\_mean), }\FunctionTok{mean}\NormalTok{(iklan}\SpecialCharTok{$}\NormalTok{ctr))}
+\NormalTok{)}
+
+\NormalTok{knitr}\SpecialCharTok{::}\FunctionTok{kable}\NormalTok{(}\FunctionTok{round}\NormalTok{(tab\_lengkap, }\DecValTok{3}\NormalTok{),}
+             \AttributeTok{caption =} \StringTok{"Mean sel dan mean marginal CTR (\%)"}\NormalTok{)}
+\end{Highlighting}
+\end{Shaded}
+
+\begin{longtable}[]{@{}lrrrr@{}}
+\caption{Mean sel dan mean marginal CTR (\%)}\tabularnewline
+\toprule\noalign{}
+& Instagram & TikTok & YouTube & Mean\_format \\
+\midrule\noalign{}
+\endfirsthead
+\toprule\noalign{}
+& Instagram & TikTok & YouTube & Mean\_format \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+Gambar & 2.350 & 1.944 & 1.902 & 2.065 \\
+Video & 2.626 & 3.774 & 2.806 & 3.069 \\
+Mean\_platform & 2.488 & 2.859 & 2.354 & 2.567 \\
+\end{longtable}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\FunctionTok{round}\NormalTok{(tab\_mean[}\StringTok{"Video"}\NormalTok{, ] }\SpecialCharTok{{-}}\NormalTok{ tab\_mean[}\StringTok{"Gambar"}\NormalTok{, ], }\DecValTok{3}\NormalTok{)}
+\end{Highlighting}
+\end{Shaded}
+
+\begin{verbatim}
+Instagram    TikTok   YouTube 
+    0.276     1.830     0.904 
+\end{verbatim}
+
+Keunggulan video dapat berbeda pada setiap platform. Jika selisih video
+dan gambar jauh lebih besar di TikTok dibandingkan Instagram, hal
+tersebut merupakan indikasi interaksi.
+
+\section{Plot Interaksi}\label{plot-interaksi}
+
+Plot interaksi menggambarkan mean sel. Setiap garis mewakili satu taraf
+faktor A pada setiap taraf faktor B.
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\FunctionTok{interaction.plot}\NormalTok{(}
+  \AttributeTok{x.factor =}\NormalTok{ iklan}\SpecialCharTok{$}\NormalTok{platform,}
+  \AttributeTok{trace.factor =}\NormalTok{ iklan}\SpecialCharTok{$}\NormalTok{format,}
+  \AttributeTok{response =}\NormalTok{ iklan}\SpecialCharTok{$}\NormalTok{ctr,}
+  \AttributeTok{type =} \StringTok{"b"}\NormalTok{, }\AttributeTok{pch =} \FunctionTok{c}\NormalTok{(}\DecValTok{16}\NormalTok{, }\DecValTok{17}\NormalTok{), }\AttributeTok{lwd =} \DecValTok{2}\NormalTok{,}
+  \AttributeTok{col =} \FunctionTok{c}\NormalTok{(}\StringTok{"\#4C72B0"}\NormalTok{, }\StringTok{"\#DD8452"}\NormalTok{),}
+  \AttributeTok{xlab =} \StringTok{"Platform"}\NormalTok{, }\AttributeTok{ylab =} \StringTok{"Rata{-}rata CTR (\%)"}\NormalTok{,}
+  \AttributeTok{trace.label =} \StringTok{"Format"}\NormalTok{,}
+  \AttributeTok{main =} \StringTok{"Plot Interaksi: Format x Platform"}
+\NormalTok{)}
+\end{Highlighting}
+\end{Shaded}
+
+\pandocbounded{\includegraphics[keepaspectratio]{chapters/bab-5_files/figure-pdf/unnamed-chunk-3-1.pdf}}
+
+Kaidah membaca: - Garis sejajar menunjukkan tidak ada indikasi
+interaksi. - Garis tidak sejajar, melebar, menyempit, atau bersilangan
+menunjukkan indikasi interaksi.
+
+\section{Empat Pola Khas}\label{empat-pola-khas}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\NormalTok{pola }\OtherTok{\textless{}{-}} \FunctionTok{list}\NormalTok{(}
+  \StringTok{"Hanya efek utama A"} \OtherTok{=} \FunctionTok{rbind}\NormalTok{(}\FunctionTok{c}\NormalTok{(}\DecValTok{5}\NormalTok{, }\DecValTok{5}\NormalTok{, }\DecValTok{5}\NormalTok{), }\FunctionTok{c}\NormalTok{(}\DecValTok{8}\NormalTok{, }\DecValTok{8}\NormalTok{, }\DecValTok{8}\NormalTok{)),}
+  \StringTok{"Efek utama A dan B, tanpa interaksi"} \OtherTok{=} \FunctionTok{rbind}\NormalTok{(}\FunctionTok{c}\NormalTok{(}\DecValTok{4}\NormalTok{, }\DecValTok{6}\NormalTok{, }\DecValTok{8}\NormalTok{), }\FunctionTok{c}\NormalTok{(}\DecValTok{6}\NormalTok{, }\DecValTok{8}\NormalTok{, }\DecValTok{10}\NormalTok{)),}
+  \StringTok{"Interaksi (melebar)"} \OtherTok{=} \FunctionTok{rbind}\NormalTok{(}\FunctionTok{c}\NormalTok{(}\DecValTok{5}\NormalTok{, }\FloatTok{5.5}\NormalTok{, }\DecValTok{6}\NormalTok{), }\FunctionTok{c}\NormalTok{(}\DecValTok{5}\NormalTok{, }\FloatTok{7.5}\NormalTok{, }\DecValTok{10}\NormalTok{)),}
+  \StringTok{"Interaksi bersilangan"} \OtherTok{=} \FunctionTok{rbind}\NormalTok{(}\FunctionTok{c}\NormalTok{(}\DecValTok{4}\NormalTok{, }\DecValTok{6}\NormalTok{, }\DecValTok{8}\NormalTok{), }\FunctionTok{c}\NormalTok{(}\DecValTok{8}\NormalTok{, }\DecValTok{6}\NormalTok{, }\DecValTok{4}\NormalTok{))}
+\NormalTok{)}
+
+\FunctionTok{par}\NormalTok{(}\AttributeTok{mfrow =} \FunctionTok{c}\NormalTok{(}\DecValTok{2}\NormalTok{, }\DecValTok{2}\NormalTok{), }\AttributeTok{mar =} \FunctionTok{c}\NormalTok{(}\DecValTok{4}\NormalTok{, }\DecValTok{4}\NormalTok{, }\DecValTok{3}\NormalTok{, }\DecValTok{1}\NormalTok{))}
+\ControlFlowTok{for}\NormalTok{ (nm }\ControlFlowTok{in} \FunctionTok{names}\NormalTok{(pola)) \{}
+  \FunctionTok{matplot}\NormalTok{(}
+    \FunctionTok{t}\NormalTok{(pola[[nm]]), }\AttributeTok{type =} \StringTok{"b"}\NormalTok{, }\AttributeTok{pch =} \FunctionTok{c}\NormalTok{(}\DecValTok{16}\NormalTok{, }\DecValTok{17}\NormalTok{),}
+    \AttributeTok{lty =} \DecValTok{1}\NormalTok{, }\AttributeTok{lwd =} \DecValTok{2}\NormalTok{, }\AttributeTok{col =} \FunctionTok{c}\NormalTok{(}\StringTok{"\#4C72B0"}\NormalTok{, }\StringTok{"\#DD8452"}\NormalTok{),}
+    \AttributeTok{xaxt =} \StringTok{"n"}\NormalTok{, }\AttributeTok{ylim =} \FunctionTok{c}\NormalTok{(}\DecValTok{2}\NormalTok{, }\DecValTok{11}\NormalTok{),}
+    \AttributeTok{xlab =} \StringTok{"Faktor B"}\NormalTok{, }\AttributeTok{ylab =} \StringTok{"Mean"}\NormalTok{, }\AttributeTok{main =}\NormalTok{ nm}
+\NormalTok{  )}
+  \FunctionTok{axis}\NormalTok{(}\DecValTok{1}\NormalTok{, }\AttributeTok{at =} \DecValTok{1}\SpecialCharTok{:}\DecValTok{3}\NormalTok{, }\AttributeTok{labels =} \FunctionTok{c}\NormalTok{(}\StringTok{"B1"}\NormalTok{, }\StringTok{"B2"}\NormalTok{, }\StringTok{"B3"}\NormalTok{))}
+  \FunctionTok{legend}\NormalTok{(}\StringTok{"topleft"}\NormalTok{, }\AttributeTok{legend =} \FunctionTok{c}\NormalTok{(}\StringTok{"A1"}\NormalTok{, }\StringTok{"A2"}\NormalTok{),}
+         \AttributeTok{col =} \FunctionTok{c}\NormalTok{(}\StringTok{"\#4C72B0"}\NormalTok{, }\StringTok{"\#DD8452"}\NormalTok{),}
+         \AttributeTok{lwd =} \DecValTok{2}\NormalTok{, }\AttributeTok{bty =} \StringTok{"n"}\NormalTok{, }\AttributeTok{cex =} \FloatTok{0.8}\NormalTok{)}
+\NormalTok{\}}
+\end{Highlighting}
+\end{Shaded}
+
+\pandocbounded{\includegraphics[keepaspectratio]{chapters/bab-5_files/figure-pdf/unnamed-chunk-4-1.pdf}}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\FunctionTok{par}\NormalTok{(}\AttributeTok{mfrow =} \FunctionTok{c}\NormalTok{(}\DecValTok{1}\NormalTok{, }\DecValTok{1}\NormalTok{), }\AttributeTok{mar =} \FunctionTok{c}\NormalTok{(}\DecValTok{5}\NormalTok{, }\DecValTok{4}\NormalTok{, }\DecValTok{4}\NormalTok{, }\DecValTok{2}\NormalTok{) }\SpecialCharTok{+} \FloatTok{0.1}\NormalTok{)}
+\end{Highlighting}
+\end{Shaded}
+
+Pada pola bersilangan, mean marginal A1 dan A2 dapat sama persis
+sehingga efek utama A tampak nol, padahal faktor A berpengaruh dengan
+arah yang berbalik menurut taraf B. Karena itu, interaksi harus
+diperiksa sebelum menafsirkan efek utama.
+
+\bookmarksetup{startatroot}
+
+\chapter{Model dan Dekomposisi
+Variasi}\label{model-dan-dekomposisi-variasi}
+
+\section{Model Two-Way ANOVA}\label{model-two-way-anova}
+
+{[}
+y\_\{ijk\}=\mu+\alpha\emph{i+\beta\emph{j+(\alpha\beta)}\{ij\}+\varepsilon}\{ijk\}
+{]}
+
+Keterangan: - (\mu): rata-rata keseluruhan (\emph{grand mean}). -
+(\alpha\emph{i): efek taraf ke-i faktor A. - (\beta\emph{j): efek taraf
+ke-j faktor B. - ((\alpha\beta)}\{ij\}): efek interaksi faktor A dan B.
+- (\varepsilon}\{ijk\}): galat acak.
+
+\section{Tiga Pasang Hipotesis}\label{tiga-pasang-hipotesis}
+
+{\def\LTcaptype{none} % do not increment counter
+\begin{longtable}[]{@{}
+  >{\raggedright\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.3333}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.3333}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.3333}}@{}}
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+Efek
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Hipotesis nol ((H\_0))
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Hipotesis alternatif ((H\_1))
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+Utama A & Semua mean marginal A sama & Setidaknya satu berbeda \\
+Utama B & Semua mean marginal B sama & Setidaknya satu berbeda \\
+Interaksi A × B & Tidak ada interaksi; efek A sama pada setiap taraf B &
+Setidaknya ada interaksi \\
+\end{longtable}
+}
+
+\section{Dekomposisi Variasi pada Desain
+Seimbang}\label{dekomposisi-variasi-pada-desain-seimbang}
+
+Notasi: (\bar y) adalah \emph{grand mean}, (\bar y\_\{i\cdot\}) mean
+taraf faktor A, (\bar y\_\{\cdot j\}) mean taraf faktor B, dan
+(\bar y\_\{ij\}) mean sel.
+
+{\def\LTcaptype{none} % do not increment counter
+\begin{longtable}[]{@{}
+  >{\raggedright\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.3000}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.3000}}
+  >{\raggedleft\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.4000}}@{}}
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+Sumber
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Jumlah kuadrat (SS)
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedleft
+Derajat bebas
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+Faktor A & (SSA=bn\sum\emph{i(\bar y}\{i\cdot\}-\bar y)\^{}2) & (a-1) \\
+Faktor B & (SSB=an\sum\emph{j(\bar y}\{\cdot j\}-\bar y)\^{}2) &
+(b-1) \\
+Interaksi A × B &
+(SSAB=n\sum\emph{i\sum\emph{j(\bar y}\{ij\}-\bar y}\{i\cdot\}-\bar y\_\{\cdot j\}+\bar y)\^{}2)
+& ((a-1)(b-1)) \\
+Galat (residual) &
+(SSE=\sum\_i\sum\emph{j\sum\emph{k(y}\{ijk\}-\bar y}\{ij\})\^{}2) &
+(ab(n-1)) \\
+Total & (SST=\sum(y\_\{ijk\}-\bar y)\^{}2) & (abn-1) \\
+\end{longtable}
+}
+
+{[} SST=SSA+SSB+SSAB+SSE {]}
+
+Suku interaksi mengukur seberapa jauh mean sel menyimpang dari nilai
+yang diprediksi oleh efek utama saja.
+
+\bookmarksetup{startatroot}
+
+\chapter{Tabel Two-Way ANOVA}\label{tabel-two-way-anova}
+
+\section{Perhitungan Manual}\label{perhitungan-manual}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\NormalTok{y }\OtherTok{\textless{}{-}}\NormalTok{ iklan}\SpecialCharTok{$}\NormalTok{ctr}
+\NormalTok{A }\OtherTok{\textless{}{-}}\NormalTok{ iklan}\SpecialCharTok{$}\NormalTok{format}
+\NormalTok{B }\OtherTok{\textless{}{-}}\NormalTok{ iklan}\SpecialCharTok{$}\NormalTok{platform}
+
+\NormalTok{a }\OtherTok{\textless{}{-}} \FunctionTok{nlevels}\NormalTok{(A)}
+\NormalTok{b }\OtherTok{\textless{}{-}} \FunctionTok{nlevels}\NormalTok{(B)}
+\NormalTok{n }\OtherTok{\textless{}{-}} \DecValTok{5}
+\NormalTok{gm }\OtherTok{\textless{}{-}} \FunctionTok{mean}\NormalTok{(y)}
+
+\NormalTok{mA }\OtherTok{\textless{}{-}} \FunctionTok{tapply}\NormalTok{(y, A, mean)}
+\NormalTok{mB }\OtherTok{\textless{}{-}} \FunctionTok{tapply}\NormalTok{(y, B, mean)}
+\NormalTok{mAB }\OtherTok{\textless{}{-}} \FunctionTok{tapply}\NormalTok{(y, }\FunctionTok{list}\NormalTok{(A, B), mean)}
+
+\NormalTok{SSA }\OtherTok{\textless{}{-}}\NormalTok{ b }\SpecialCharTok{*}\NormalTok{ n }\SpecialCharTok{*} \FunctionTok{sum}\NormalTok{((mA }\SpecialCharTok{{-}}\NormalTok{ gm)}\SpecialCharTok{\^{}}\DecValTok{2}\NormalTok{)}
+\NormalTok{SSB }\OtherTok{\textless{}{-}}\NormalTok{ a }\SpecialCharTok{*}\NormalTok{ n }\SpecialCharTok{*} \FunctionTok{sum}\NormalTok{((mB }\SpecialCharTok{{-}}\NormalTok{ gm)}\SpecialCharTok{\^{}}\DecValTok{2}\NormalTok{)}
+
+\NormalTok{prediksi }\OtherTok{\textless{}{-}} \FunctionTok{outer}\NormalTok{(mA, }\FunctionTok{rep}\NormalTok{(}\DecValTok{1}\NormalTok{, b)) }\SpecialCharTok{+}
+  \FunctionTok{outer}\NormalTok{(}\FunctionTok{rep}\NormalTok{(}\DecValTok{1}\NormalTok{, a), mB) }\SpecialCharTok{{-}}\NormalTok{ gm}
+
+\NormalTok{SSAB }\OtherTok{\textless{}{-}}\NormalTok{ n }\SpecialCharTok{*} \FunctionTok{sum}\NormalTok{((mAB }\SpecialCharTok{{-}}\NormalTok{ prediksi)}\SpecialCharTok{\^{}}\DecValTok{2}\NormalTok{)}
+\NormalTok{SSE }\OtherTok{\textless{}{-}} \FunctionTok{sum}\NormalTok{((y }\SpecialCharTok{{-}}\NormalTok{ mAB[}\FunctionTok{cbind}\NormalTok{(}\FunctionTok{as.character}\NormalTok{(A),}
+                          \FunctionTok{as.character}\NormalTok{(B))])}\SpecialCharTok{\^{}}\DecValTok{2}\NormalTok{)}
+\NormalTok{SST }\OtherTok{\textless{}{-}} \FunctionTok{sum}\NormalTok{((y }\SpecialCharTok{{-}}\NormalTok{ gm)}\SpecialCharTok{\^{}}\DecValTok{2}\NormalTok{)}
+
+\FunctionTok{round}\NormalTok{(}\FunctionTok{c}\NormalTok{(}
+  \AttributeTok{SSA =}\NormalTok{ SSA, }\AttributeTok{SSB =}\NormalTok{ SSB, }\AttributeTok{SSAB =}\NormalTok{ SSAB,}
+  \AttributeTok{SSE =}\NormalTok{ SSE, }\AttributeTok{Jumlah =}\NormalTok{ SSA }\SpecialCharTok{+}\NormalTok{ SSB }\SpecialCharTok{+}\NormalTok{ SSAB }\SpecialCharTok{+}\NormalTok{ SSE,}
+  \AttributeTok{SST =}\NormalTok{ SST}
+\NormalTok{), }\DecValTok{4}\NormalTok{)}
+\end{Highlighting}
+\end{Shaded}
+
+\begin{verbatim}
+    SSA     SSB    SSAB     SSE  Jumlah     SST 
+ 7.5501  1.3687  3.0556  2.4524 14.4268 14.4268 
+\end{verbatim}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\NormalTok{df\_ }\OtherTok{\textless{}{-}} \FunctionTok{c}\NormalTok{(}
+\NormalTok{  a }\SpecialCharTok{{-}} \DecValTok{1}\NormalTok{,}
+\NormalTok{  b }\SpecialCharTok{{-}} \DecValTok{1}\NormalTok{,}
+\NormalTok{  (a }\SpecialCharTok{{-}} \DecValTok{1}\NormalTok{) }\SpecialCharTok{*}\NormalTok{ (b }\SpecialCharTok{{-}} \DecValTok{1}\NormalTok{),}
+\NormalTok{  a }\SpecialCharTok{*}\NormalTok{ b }\SpecialCharTok{*}\NormalTok{ (n }\SpecialCharTok{{-}} \DecValTok{1}\NormalTok{)}
+\NormalTok{)}
+
+\NormalTok{SS }\OtherTok{\textless{}{-}} \FunctionTok{c}\NormalTok{(SSA, SSB, SSAB, SSE)}
+\NormalTok{MS }\OtherTok{\textless{}{-}}\NormalTok{ SS }\SpecialCharTok{/}\NormalTok{ df\_}
+\NormalTok{Fv }\OtherTok{\textless{}{-}}\NormalTok{ MS[}\DecValTok{1}\SpecialCharTok{:}\DecValTok{3}\NormalTok{] }\SpecialCharTok{/}\NormalTok{ MS[}\DecValTok{4}\NormalTok{]}
+\NormalTok{pv }\OtherTok{\textless{}{-}} \DecValTok{1} \SpecialCharTok{{-}} \FunctionTok{pf}\NormalTok{(Fv, df\_[}\DecValTok{1}\SpecialCharTok{:}\DecValTok{3}\NormalTok{], df\_[}\DecValTok{4}\NormalTok{])}
+
+\NormalTok{tabel\_anova }\OtherTok{\textless{}{-}} \FunctionTok{data.frame}\NormalTok{(}
+  \AttributeTok{Sumber =} \FunctionTok{c}\NormalTok{(}\StringTok{"Format (A)"}\NormalTok{, }\StringTok{"Platform (B)"}\NormalTok{,}
+             \StringTok{"Format x Platform"}\NormalTok{, }\StringTok{"Residual"}\NormalTok{),}
+  \AttributeTok{df =}\NormalTok{ df\_, }\AttributeTok{SS =}\NormalTok{ SS, }\AttributeTok{MS =}\NormalTok{ MS,}
+  \AttributeTok{F =} \FunctionTok{c}\NormalTok{(Fv, }\ConstantTok{NA}\NormalTok{), }\AttributeTok{p\_value =} \FunctionTok{c}\NormalTok{(pv, }\ConstantTok{NA}\NormalTok{)}
+\NormalTok{)}
+
+\NormalTok{knitr}\SpecialCharTok{::}\FunctionTok{kable}\NormalTok{(tabel\_anova, }\AttributeTok{digits =} \DecValTok{4}\NormalTok{,}
+             \AttributeTok{caption =} \StringTok{"Tabel Two{-}Way ANOVA (perhitungan manual)"}\NormalTok{)}
+\end{Highlighting}
+\end{Shaded}
+
+\begin{longtable}[]{@{}lrrrrr@{}}
+\caption{Tabel Two-Way ANOVA (perhitungan manual)}\tabularnewline
+\toprule\noalign{}
+Sumber & df & SS & MS & F & p\_value \\
+\midrule\noalign{}
+\endfirsthead
+\toprule\noalign{}
+Sumber & df & SS & MS & F & p\_value \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+Format (A) & 1 & 7.5501 & 7.5501 & 73.8888 & 0.0000 \\
+Platform (B) & 2 & 1.3687 & 0.6844 & 6.6976 & 0.0049 \\
+Format x Platform & 2 & 3.0556 & 1.5278 & 14.9520 & 0.0001 \\
+Residual & 24 & 2.4524 & 0.1022 & NA & NA \\
+\end{longtable}
+
+\section{\texorpdfstring{Dengan
+\texttt{aov()}}{Dengan aov()}}\label{dengan-aov-1}
+
+Formula \texttt{A\ *\ B} merupakan singkatan dari
+\texttt{A\ +\ B\ +\ A:B}, yaitu efek utama A, efek utama B, dan
+interaksi A:B.
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\NormalTok{model\_iklan }\OtherTok{\textless{}{-}} \FunctionTok{aov}\NormalTok{(ctr }\SpecialCharTok{\textasciitilde{}}\NormalTok{ format }\SpecialCharTok{*}\NormalTok{ platform, }\AttributeTok{data =}\NormalTok{ iklan)}
+\FunctionTok{summary}\NormalTok{(model\_iklan)}
+\end{Highlighting}
+\end{Shaded}
+
+\begin{verbatim}
+                Df Sum Sq Mean Sq F value   Pr(>F)    
+format           1  7.550   7.550  73.889 8.65e-09 ***
+platform         2  1.369   0.684   6.698  0.00488 ** 
+format:platform  2  3.056   1.528  14.952 6.07e-05 ***
+Residuals       24  2.452   0.102                     
+---
+Signif. codes:  0 '***' 0.001 '**' 0.01 '*' 0.05 '.' 0.1 ' ' 1
+\end{verbatim}
+
+Hasil \texttt{aov()} seharusnya sesuai dengan perhitungan manual pada
+desain seimbang.
+
+\section{Besar Efek: Partial Eta
+Squared}\label{besar-efek-partial-eta-squared}
+
+Partial eta squared mengukur proporsi variasi yang dijelaskan suatu efek
+dibandingkan variasi efek tersebut ditambah galat.
+
+{[} \eta\_p\^{}2=\frac{SS_{\text{efek}}}{SS_{\text{efek}}+SSE} {]}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\FunctionTok{round}\NormalTok{(}
+  \FunctionTok{setNames}\NormalTok{(SS[}\DecValTok{1}\SpecialCharTok{:}\DecValTok{3}\NormalTok{] }\SpecialCharTok{/}\NormalTok{ (SS[}\DecValTok{1}\SpecialCharTok{:}\DecValTok{3}\NormalTok{] }\SpecialCharTok{+}\NormalTok{ SSE),}
+           \FunctionTok{c}\NormalTok{(}\StringTok{"Format"}\NormalTok{, }\StringTok{"Platform"}\NormalTok{, }\StringTok{"Interaksi"}\NormalTok{)),}
+  \DecValTok{3}
+\NormalTok{)}
+\end{Highlighting}
+\end{Shaded}
+
+\begin{verbatim}
+   Format  Platform Interaksi 
+    0.755     0.358     0.555 
+\end{verbatim}
+
+\bookmarksetup{startatroot}
+
+\chapter{Menafsirkan Hasil Two-Way
+ANOVA}\label{menafsirkan-hasil-two-way-anova}
+
+\section{Urutan Menafsirkan}\label{urutan-menafsirkan}
+
+\begin{enumerate}
+\def\labelenumi{\arabic{enumi}.}
+\tightlist
+\item
+  Periksa hasil interaksi terlebih dahulu.
+\item
+  Jika interaksi signifikan, lihat plot interaksi dan jelaskan bagaimana
+  efek satu faktor berubah menurut faktor lainnya.
+\item
+  Lanjutkan dengan \emph{simple effects}, yaitu menguji pengaruh satu
+  faktor pada setiap taraf faktor lain.
+\item
+  Jika interaksi tidak signifikan, efek utama dapat ditafsirkan secara
+  langsung dan uji lanjut dapat dilakukan pada faktor yang signifikan.
+\end{enumerate}
+
+Pada contoh iklan, interaksi yang signifikan berarti pernyataan ``video
+lebih baik daripada gambar'' belum lengkap. Keunggulan video
+berbeda-beda menurut platform.
+
+\section{Simple Effects: Efek Format di Setiap
+Platform}\label{simple-effects-efek-format-di-setiap-platform}
+
+Galat pengujian menggunakan MSE dari model lengkap agar konsisten dengan
+model ANOVA.
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\NormalTok{MSE }\OtherTok{\textless{}{-}}\NormalTok{ MS[}\DecValTok{4}\NormalTok{]}
+\NormalTok{df\_E }\OtherTok{\textless{}{-}}\NormalTok{ df\_[}\DecValTok{4}\NormalTok{]}
+
+\NormalTok{simple }\OtherTok{\textless{}{-}} \FunctionTok{t}\NormalTok{(}\FunctionTok{sapply}\NormalTok{(}\FunctionTok{levels}\NormalTok{(B), }\ControlFlowTok{function}\NormalTok{(pl) \{}
+\NormalTok{  y\_v }\OtherTok{\textless{}{-}}\NormalTok{ y[A }\SpecialCharTok{==} \StringTok{"Video"} \SpecialCharTok{\&}\NormalTok{ B }\SpecialCharTok{==}\NormalTok{ pl]}
+\NormalTok{  y\_g }\OtherTok{\textless{}{-}}\NormalTok{ y[A }\SpecialCharTok{==} \StringTok{"Gambar"} \SpecialCharTok{\&}\NormalTok{ B }\SpecialCharTok{==}\NormalTok{ pl]}
+
+\NormalTok{  selisih }\OtherTok{\textless{}{-}} \FunctionTok{mean}\NormalTok{(y\_v) }\SpecialCharTok{{-}} \FunctionTok{mean}\NormalTok{(y\_g)}
+\NormalTok{  se }\OtherTok{\textless{}{-}} \FunctionTok{sqrt}\NormalTok{(MSE }\SpecialCharTok{*}\NormalTok{ (}\DecValTok{1} \SpecialCharTok{/} \FunctionTok{length}\NormalTok{(y\_v) }\SpecialCharTok{+} \DecValTok{1} \SpecialCharTok{/} \FunctionTok{length}\NormalTok{(y\_g)))}
+\NormalTok{  t\_ }\OtherTok{\textless{}{-}}\NormalTok{ selisih }\SpecialCharTok{/}\NormalTok{ se}
+
+  \FunctionTok{c}\NormalTok{(}
+    \AttributeTok{Selisih\_Video\_Gambar =}\NormalTok{ selisih,}
+    \AttributeTok{t =}\NormalTok{ t\_,}
+    \AttributeTok{p\_value =} \DecValTok{2} \SpecialCharTok{*} \FunctionTok{pt}\NormalTok{(}\SpecialCharTok{{-}}\FunctionTok{abs}\NormalTok{(t\_), df\_E),}
+    \AttributeTok{p\_Bonferroni =} \FunctionTok{min}\NormalTok{(}\DecValTok{1}\NormalTok{, }\DecValTok{3} \SpecialCharTok{*} \DecValTok{2} \SpecialCharTok{*} \FunctionTok{pt}\NormalTok{(}\SpecialCharTok{{-}}\FunctionTok{abs}\NormalTok{(t\_), df\_E))}
+\NormalTok{  )}
+\NormalTok{\}))}
+
+\NormalTok{knitr}\SpecialCharTok{::}\FunctionTok{kable}\NormalTok{(}\FunctionTok{round}\NormalTok{(simple, }\DecValTok{4}\NormalTok{),}
+             \AttributeTok{caption =} \StringTok{"Simple effects format di setiap platform"}\NormalTok{)}
+\end{Highlighting}
+\end{Shaded}
+
+\begin{longtable}[]{@{}lrrrr@{}}
+\caption{Simple effects format di setiap platform}\tabularnewline
+\toprule\noalign{}
+& Selisih\_Video\_Gambar & t & p\_value & p\_Bonferroni \\
+\midrule\noalign{}
+\endfirsthead
+\toprule\noalign{}
+& Selisih\_Video\_Gambar & t & p\_value & p\_Bonferroni \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+Instagram & 0.276 & 1.3652 & 0.1849 & 0.5546 \\
+TikTok & 1.830 & 9.0518 & 0.0000 & 0.0000 \\
+YouTube & 0.904 & 4.4715 & 0.0002 & 0.0005 \\
+\end{longtable}
+
+Koreksi Bonferroni digunakan karena terdapat tiga pengujian simple
+effects.
+
+\section{Tukey HSD pada Kombinasi
+Sel}\label{tukey-hsd-pada-kombinasi-sel}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\NormalTok{tk\_sel }\OtherTok{\textless{}{-}} \FunctionTok{TukeyHSD}\NormalTok{(model\_iklan, }\AttributeTok{which =} \StringTok{"format:platform"}\NormalTok{)}
+\NormalTok{tk\_tab }\OtherTok{\textless{}{-}} \FunctionTok{as.data.frame}\NormalTok{(tk\_sel}\SpecialCharTok{$}\StringTok{\textasciigrave{}}\AttributeTok{format:platform}\StringTok{\textasciigrave{}}\NormalTok{)}
+
+\NormalTok{knitr}\SpecialCharTok{::}\FunctionTok{kable}\NormalTok{(}
+  \FunctionTok{round}\NormalTok{(tk\_tab[}\FunctionTok{order}\NormalTok{(tk\_tab}\SpecialCharTok{$}\StringTok{\textasciigrave{}}\AttributeTok{p adj}\StringTok{\textasciigrave{}}\NormalTok{), ][}\DecValTok{1}\SpecialCharTok{:}\DecValTok{6}\NormalTok{, ], }\DecValTok{4}\NormalTok{),}
+  \AttributeTok{caption =} \StringTok{"Enam pasangan sel dengan p{-}value adjusted terkecil"}
+\NormalTok{)}
+\end{Highlighting}
+\end{Shaded}
+
+\begin{longtable}[]{@{}lrrrr@{}}
+\caption{Enam pasangan sel dengan p-value adjusted
+terkecil}\tabularnewline
+\toprule\noalign{}
+& diff & lwr & upr & p adj \\
+\midrule\noalign{}
+\endfirsthead
+\toprule\noalign{}
+& diff & lwr & upr & p adj \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+Gambar:YouTube-Video:TikTok & -1.872 & -2.4971 & -1.2469 & 0e+00 \\
+Video:TikTok-Gambar:TikTok & 1.830 & 1.2049 & 2.4551 & 0e+00 \\
+Video:TikTok-Gambar:Instagram & 1.424 & 0.7989 & 2.0491 & 0e+00 \\
+Video:TikTok-Video:Instagram & 1.148 & 0.5229 & 1.7731 & 1e-04 \\
+Video:YouTube-Video:TikTok & -0.968 & -1.5931 & -0.3429 & 9e-04 \\
+Video:YouTube-Gambar:YouTube & 0.904 & 0.2789 & 1.5291 & 2e-03 \\
+\end{longtable}
+
+Kombinasi Video--TikTok menghasilkan CTR tertinggi pada data simulasi.
+Hasil uji lanjut membantu mengetahui kombinasi mana yang berbeda secara
+signifikan.
+
+\bookmarksetup{startatroot}
+
+\chapter{Asumsi dan Data Tidak
+Seimbang}\label{asumsi-dan-data-tidak-seimbang}
+
+\section{Asumsi}\label{asumsi}
+
+Asumsi Two-Way ANOVA: 1. Observasi independen. 2. Residual kira-kira
+berdistribusi normal. 3. Varians antarsel relatif sama.
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\FunctionTok{par}\NormalTok{(}\AttributeTok{mfrow =} \FunctionTok{c}\NormalTok{(}\DecValTok{1}\NormalTok{, }\DecValTok{2}\NormalTok{))}
+
+\FunctionTok{qqnorm}\NormalTok{(}\FunctionTok{residuals}\NormalTok{(model\_iklan), }\AttributeTok{pch =} \DecValTok{16}\NormalTok{,}
+       \AttributeTok{col =} \StringTok{"\#4C72B0"}\NormalTok{, }\AttributeTok{main =} \StringTok{"QQ{-}plot residual"}\NormalTok{)}
+\FunctionTok{qqline}\NormalTok{(}\FunctionTok{residuals}\NormalTok{(model\_iklan), }\AttributeTok{col =} \StringTok{"firebrick"}\NormalTok{, }\AttributeTok{lwd =} \DecValTok{2}\NormalTok{)}
+
+\FunctionTok{plot}\NormalTok{(}\FunctionTok{fitted}\NormalTok{(model\_iklan), }\FunctionTok{residuals}\NormalTok{(model\_iklan),}
+     \AttributeTok{pch =} \DecValTok{16}\NormalTok{, }\AttributeTok{col =} \StringTok{"\#4C72B0"}\NormalTok{,}
+     \AttributeTok{xlab =} \StringTok{"Mean sel (fitted)"}\NormalTok{, }\AttributeTok{ylab =} \StringTok{"Residual"}\NormalTok{,}
+     \AttributeTok{main =} \StringTok{"Residual vs fitted"}\NormalTok{)}
+\FunctionTok{abline}\NormalTok{(}\AttributeTok{h =} \DecValTok{0}\NormalTok{, }\AttributeTok{lty =} \DecValTok{2}\NormalTok{)}
+\end{Highlighting}
+\end{Shaded}
+
+\pandocbounded{\includegraphics[keepaspectratio]{chapters/bab-5_files/figure-pdf/unnamed-chunk-11-1.pdf}}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\FunctionTok{par}\NormalTok{(}\AttributeTok{mfrow =} \FunctionTok{c}\NormalTok{(}\DecValTok{1}\NormalTok{, }\DecValTok{1}\NormalTok{))}
+
+\NormalTok{sd\_sel }\OtherTok{\textless{}{-}} \FunctionTok{tapply}\NormalTok{(y, }\FunctionTok{list}\NormalTok{(A, B), sd)}
+\FunctionTok{round}\NormalTok{(}\FunctionTok{max}\NormalTok{(sd\_sel) }\SpecialCharTok{/} \FunctionTok{min}\NormalTok{(sd\_sel), }\DecValTok{2}\NormalTok{)}
+\end{Highlighting}
+\end{Shaded}
+
+\begin{verbatim}
+[1] 2.8
+\end{verbatim}
+
+Replikasi wajib untuk menguji interaksi. Jika setiap sel hanya memiliki
+satu observasi ((n=1)), SSE dan derajat bebas galat menjadi nol sehingga
+interaksi tidak dapat dipisahkan dari galat.
+
+\section{Data Tidak Seimbang: Urutan Faktor
+Berpengaruh}\label{data-tidak-seimbang-urutan-faktor-berpengaruh}
+
+Pada desain seimbang, jumlah kuadrat setiap efek tidak bergantung pada
+urutan faktor. Pada desain tidak seimbang, \texttt{aov()} menggunakan SS
+berurutan (Type I), sehingga hasil efek utama dapat berubah jika urutan
+faktor ditukar.
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\FunctionTok{set.seed}\NormalTok{(}\DecValTok{1302}\NormalTok{)}
+\NormalTok{iklan\_ts }\OtherTok{\textless{}{-}}\NormalTok{ iklan[}\SpecialCharTok{{-}}\FunctionTok{sample}\NormalTok{(}\FunctionTok{seq\_len}\NormalTok{(}\FunctionTok{nrow}\NormalTok{(iklan)), }\DecValTok{7}\NormalTok{), ]}
+
+\FunctionTok{table}\NormalTok{(iklan\_ts}\SpecialCharTok{$}\NormalTok{format, iklan\_ts}\SpecialCharTok{$}\NormalTok{platform)}
+\end{Highlighting}
+\end{Shaded}
+
+\begin{verbatim}
+        
+         Instagram TikTok YouTube
+  Gambar         2      4       4
+  Video          5      5       3
+\end{verbatim}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\NormalTok{ss1 }\OtherTok{\textless{}{-}} \FunctionTok{summary}\NormalTok{(}\FunctionTok{aov}\NormalTok{(ctr }\SpecialCharTok{\textasciitilde{}}\NormalTok{ format }\SpecialCharTok{*}\NormalTok{ platform,}
+                   \AttributeTok{data =}\NormalTok{ iklan\_ts))[[}\DecValTok{1}\NormalTok{]][}\DecValTok{1}\SpecialCharTok{:}\DecValTok{2}\NormalTok{, }\StringTok{"Sum Sq"}\NormalTok{]}
+
+\NormalTok{ss2 }\OtherTok{\textless{}{-}} \FunctionTok{summary}\NormalTok{(}\FunctionTok{aov}\NormalTok{(ctr }\SpecialCharTok{\textasciitilde{}}\NormalTok{ platform }\SpecialCharTok{*}\NormalTok{ format,}
+                   \AttributeTok{data =}\NormalTok{ iklan\_ts))[[}\DecValTok{1}\NormalTok{]][}\FunctionTok{c}\NormalTok{(}\DecValTok{2}\NormalTok{, }\DecValTok{1}\NormalTok{), }\StringTok{"Sum Sq"}\NormalTok{]}
+
+\FunctionTok{round}\NormalTok{(}\FunctionTok{rbind}\NormalTok{(}
+  \StringTok{"format ditulis dahulu"} \OtherTok{=}\NormalTok{ ss1,}
+  \StringTok{"platform ditulis dahulu"} \OtherTok{=}\NormalTok{ ss2}
+\NormalTok{), }\DecValTok{4}\NormalTok{)}
+\end{Highlighting}
+\end{Shaded}
+
+\begin{verbatim}
+                          [,1]   [,2]
+format ditulis dahulu   5.8929 1.8014
+platform ditulis dahulu 5.6143 2.0801
+\end{verbatim}
+
+Untuk data tidak seimbang, SS Type II atau Type III dapat
+dipertimbangkan, misalnya menggunakan fungsi \texttt{Anova()} dari paket
+\texttt{car}. Praktik yang baik adalah merancang studi seimbang jika
+memungkinkan dan melaporkan jenis SS yang digunakan.
+
+\bookmarksetup{startatroot}
+
+\chapter{\texorpdfstring{Studi Kasus Komprehensif: Vitamin C dan
+Pertumbuhan Gigi
+(\texttt{ToothGrowth})}{Studi Kasus Komprehensif: Vitamin C dan Pertumbuhan Gigi (ToothGrowth)}}\label{studi-kasus-komprehensif-vitamin-c-dan-pertumbuhan-gigi-toothgrowth}
+
+Dataset \texttt{ToothGrowth} mencatat panjang odontoblas (\texttt{len})
+pada 60 marmut yang menerima vitamin C melalui dua cara (\texttt{supp}:
+jus jeruk/OJ atau asam askorbat/VC) dan tiga dosis (0,5; 1; 2 mg/hari).
+Setiap kombinasi berisi 10 marmut, sehingga desainnya faktorial 2 × 3
+yang seimbang.
+
+Pertanyaan: apakah cara pemberian dan dosis memengaruhi pertumbuhan, dan
+apakah pengaruh cara pemberian bergantung pada dosis?
+
+\section{Langkah 1: Eksplorasi}\label{langkah-1-eksplorasi-1}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\NormalTok{tg }\OtherTok{\textless{}{-}}\NormalTok{ ToothGrowth}
+\NormalTok{tg}\SpecialCharTok{$}\NormalTok{dose }\OtherTok{\textless{}{-}} \FunctionTok{factor}\NormalTok{(tg}\SpecialCharTok{$}\NormalTok{dose)}
+
+\FunctionTok{table}\NormalTok{(tg}\SpecialCharTok{$}\NormalTok{supp, tg}\SpecialCharTok{$}\NormalTok{dose)}
+\end{Highlighting}
+\end{Shaded}
+
+\begin{verbatim}
+    
+     0.5  1  2
+  OJ  10 10 10
+  VC  10 10 10
+\end{verbatim}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\NormalTok{knitr}\SpecialCharTok{::}\FunctionTok{kable}\NormalTok{(}
+  \FunctionTok{round}\NormalTok{(}\FunctionTok{tapply}\NormalTok{(tg}\SpecialCharTok{$}\NormalTok{len, }\FunctionTok{list}\NormalTok{(tg}\SpecialCharTok{$}\NormalTok{supp, tg}\SpecialCharTok{$}\NormalTok{dose), mean), }\DecValTok{2}\NormalTok{),}
+  \AttributeTok{caption =} \StringTok{"Mean sel panjang odontoblas"}
+\NormalTok{)}
+\end{Highlighting}
+\end{Shaded}
+
+\begin{longtable}[]{@{}lrrr@{}}
+\caption{Mean sel panjang odontoblas}\tabularnewline
+\toprule\noalign{}
+& 0.5 & 1 & 2 \\
+\midrule\noalign{}
+\endfirsthead
+\toprule\noalign{}
+& 0.5 & 1 & 2 \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+OJ & 13.23 & 22.70 & 26.06 \\
+VC & 7.98 & 16.77 & 26.14 \\
+\end{longtable}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\FunctionTok{par}\NormalTok{(}\AttributeTok{mfrow =} \FunctionTok{c}\NormalTok{(}\DecValTok{1}\NormalTok{, }\DecValTok{2}\NormalTok{))}
+
+\FunctionTok{boxplot}\NormalTok{(}
+\NormalTok{  len }\SpecialCharTok{\textasciitilde{}}\NormalTok{ supp }\SpecialCharTok{+}\NormalTok{ dose, }\AttributeTok{data =}\NormalTok{ tg,}
+  \AttributeTok{col =} \FunctionTok{rep}\NormalTok{(}\FunctionTok{c}\NormalTok{(}\StringTok{"\#fdae6b"}\NormalTok{, }\StringTok{"\#9ecae1"}\NormalTok{), }\DecValTok{3}\NormalTok{),}
+  \AttributeTok{las =} \DecValTok{2}\NormalTok{, }\AttributeTok{xlab =} \StringTok{""}\NormalTok{, }\AttributeTok{ylab =} \StringTok{"Panjang"}\NormalTok{,}
+  \AttributeTok{main =} \StringTok{"Distribusi per sel"}
+\NormalTok{)}
+
+\FunctionTok{interaction.plot}\NormalTok{(}
+\NormalTok{  tg}\SpecialCharTok{$}\NormalTok{dose, tg}\SpecialCharTok{$}\NormalTok{supp, tg}\SpecialCharTok{$}\NormalTok{len,}
+  \AttributeTok{type =} \StringTok{"b"}\NormalTok{, }\AttributeTok{pch =} \FunctionTok{c}\NormalTok{(}\DecValTok{16}\NormalTok{, }\DecValTok{17}\NormalTok{), }\AttributeTok{lwd =} \DecValTok{2}\NormalTok{,}
+  \AttributeTok{col =} \FunctionTok{c}\NormalTok{(}\StringTok{"\#DD8452"}\NormalTok{, }\StringTok{"\#4C72B0"}\NormalTok{),}
+  \AttributeTok{xlab =} \StringTok{"Dosis (mg/hari)"}\NormalTok{, }\AttributeTok{ylab =} \StringTok{"Rata{-}rata panjang"}\NormalTok{,}
+  \AttributeTok{trace.label =} \StringTok{"Cara"}\NormalTok{, }\AttributeTok{main =} \StringTok{"Plot interaksi"}
+\NormalTok{)}
+\end{Highlighting}
+\end{Shaded}
+
+\pandocbounded{\includegraphics[keepaspectratio]{chapters/bab-5_files/figure-pdf/unnamed-chunk-14-1.pdf}}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\FunctionTok{par}\NormalTok{(}\AttributeTok{mfrow =} \FunctionTok{c}\NormalTok{(}\DecValTok{1}\NormalTok{, }\DecValTok{1}\NormalTok{))}
+\end{Highlighting}
+\end{Shaded}
+
+\section{Langkah 2: Two-Way ANOVA}\label{langkah-2-two-way-anova}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\NormalTok{model\_tg }\OtherTok{\textless{}{-}} \FunctionTok{aov}\NormalTok{(len }\SpecialCharTok{\textasciitilde{}}\NormalTok{ supp }\SpecialCharTok{*}\NormalTok{ dose, }\AttributeTok{data =}\NormalTok{ tg)}
+\FunctionTok{summary}\NormalTok{(model\_tg)}
+\end{Highlighting}
+\end{Shaded}
+
+\begin{verbatim}
+            Df Sum Sq Mean Sq F value   Pr(>F)    
+supp         1  205.4   205.4  15.572 0.000231 ***
+dose         2 2426.4  1213.2  92.000  < 2e-16 ***
+supp:dose    2  108.3    54.2   4.107 0.021860 *  
+Residuals   54  712.1    13.2                     
+---
+Signif. codes:  0 '***' 0.001 '**' 0.01 '*' 0.05 '.' 0.1 ' ' 1
+\end{verbatim}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\NormalTok{ss\_tg }\OtherTok{\textless{}{-}} \FunctionTok{summary}\NormalTok{(model\_tg)[[}\DecValTok{1}\NormalTok{]][[}\StringTok{"Sum Sq"}\NormalTok{]]}
+
+\FunctionTok{round}\NormalTok{(}\FunctionTok{setNames}\NormalTok{(}
+\NormalTok{  ss\_tg[}\DecValTok{1}\SpecialCharTok{:}\DecValTok{3}\NormalTok{] }\SpecialCharTok{/}\NormalTok{ (ss\_tg[}\DecValTok{1}\SpecialCharTok{:}\DecValTok{3}\NormalTok{] }\SpecialCharTok{+}\NormalTok{ ss\_tg[}\DecValTok{4}\NormalTok{]),}
+  \FunctionTok{c}\NormalTok{(}\StringTok{"supp"}\NormalTok{, }\StringTok{"dose"}\NormalTok{, }\StringTok{"supp:dose"}\NormalTok{)}
+\NormalTok{), }\DecValTok{3}\NormalTok{)}
+\end{Highlighting}
+\end{Shaded}
+
+\begin{verbatim}
+     supp      dose supp:dose 
+    0.224     0.773     0.132 
+\end{verbatim}
+
+\section{Langkah 3: Asumsi}\label{langkah-3-asumsi-1}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\FunctionTok{par}\NormalTok{(}\AttributeTok{mfrow =} \FunctionTok{c}\NormalTok{(}\DecValTok{1}\NormalTok{, }\DecValTok{2}\NormalTok{))}
+
+\FunctionTok{qqnorm}\NormalTok{(}\FunctionTok{residuals}\NormalTok{(model\_tg), }\AttributeTok{pch =} \DecValTok{16}\NormalTok{, }\AttributeTok{col =} \StringTok{"\#4C72B0"}\NormalTok{)}
+\FunctionTok{qqline}\NormalTok{(}\FunctionTok{residuals}\NormalTok{(model\_tg), }\AttributeTok{col =} \StringTok{"firebrick"}\NormalTok{, }\AttributeTok{lwd =} \DecValTok{2}\NormalTok{)}
+
+\FunctionTok{plot}\NormalTok{(}\FunctionTok{fitted}\NormalTok{(model\_tg), }\FunctionTok{residuals}\NormalTok{(model\_tg),}
+     \AttributeTok{pch =} \DecValTok{16}\NormalTok{, }\AttributeTok{col =} \StringTok{"\#4C72B0"}\NormalTok{,}
+     \AttributeTok{xlab =} \StringTok{"Fitted"}\NormalTok{, }\AttributeTok{ylab =} \StringTok{"Residual"}\NormalTok{)}
+\FunctionTok{abline}\NormalTok{(}\AttributeTok{h =} \DecValTok{0}\NormalTok{, }\AttributeTok{lty =} \DecValTok{2}\NormalTok{)}
+\end{Highlighting}
+\end{Shaded}
+
+\pandocbounded{\includegraphics[keepaspectratio]{chapters/bab-5_files/figure-pdf/unnamed-chunk-16-1.pdf}}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\FunctionTok{par}\NormalTok{(}\AttributeTok{mfrow =} \FunctionTok{c}\NormalTok{(}\DecValTok{1}\NormalTok{, }\DecValTok{1}\NormalTok{))}
+
+\NormalTok{sd\_tg }\OtherTok{\textless{}{-}} \FunctionTok{tapply}\NormalTok{(tg}\SpecialCharTok{$}\NormalTok{len, }\FunctionTok{list}\NormalTok{(tg}\SpecialCharTok{$}\NormalTok{supp, tg}\SpecialCharTok{$}\NormalTok{dose), sd)}
+\FunctionTok{round}\NormalTok{(}\FunctionTok{max}\NormalTok{(sd\_tg) }\SpecialCharTok{/} \FunctionTok{min}\NormalTok{(sd\_tg), }\DecValTok{2}\NormalTok{)}
+\end{Highlighting}
+\end{Shaded}
+
+\begin{verbatim}
+[1] 1.91
+\end{verbatim}
+
+\section{Langkah 4: Simple Effects Cara Pemberian di Setiap
+Dosis}\label{langkah-4-simple-effects-cara-pemberian-di-setiap-dosis}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\NormalTok{MSE\_tg }\OtherTok{\textless{}{-}} \FunctionTok{summary}\NormalTok{(model\_tg)[[}\DecValTok{1}\NormalTok{]][[}\StringTok{"Mean Sq"}\NormalTok{]][}\DecValTok{4}\NormalTok{]}
+\NormalTok{dfE\_tg }\OtherTok{\textless{}{-}} \FunctionTok{summary}\NormalTok{(model\_tg)[[}\DecValTok{1}\NormalTok{]][[}\StringTok{"Df"}\NormalTok{]][}\DecValTok{4}\NormalTok{]}
+
+\NormalTok{simple\_tg }\OtherTok{\textless{}{-}} \FunctionTok{t}\NormalTok{(}\FunctionTok{sapply}\NormalTok{(}\FunctionTok{levels}\NormalTok{(tg}\SpecialCharTok{$}\NormalTok{dose), }\ControlFlowTok{function}\NormalTok{(ds) \{}
+\NormalTok{  oj }\OtherTok{\textless{}{-}}\NormalTok{ tg}\SpecialCharTok{$}\NormalTok{len[tg}\SpecialCharTok{$}\NormalTok{supp }\SpecialCharTok{==} \StringTok{"OJ"} \SpecialCharTok{\&}\NormalTok{ tg}\SpecialCharTok{$}\NormalTok{dose }\SpecialCharTok{==}\NormalTok{ ds]}
+\NormalTok{  vc }\OtherTok{\textless{}{-}}\NormalTok{ tg}\SpecialCharTok{$}\NormalTok{len[tg}\SpecialCharTok{$}\NormalTok{supp }\SpecialCharTok{==} \StringTok{"VC"} \SpecialCharTok{\&}\NormalTok{ tg}\SpecialCharTok{$}\NormalTok{dose }\SpecialCharTok{==}\NormalTok{ ds]}
+
+\NormalTok{  se }\OtherTok{\textless{}{-}} \FunctionTok{sqrt}\NormalTok{(MSE\_tg }\SpecialCharTok{*}\NormalTok{ (}\DecValTok{1} \SpecialCharTok{/} \DecValTok{10} \SpecialCharTok{+} \DecValTok{1} \SpecialCharTok{/} \DecValTok{10}\NormalTok{))}
+\NormalTok{  t\_ }\OtherTok{\textless{}{-}}\NormalTok{ (}\FunctionTok{mean}\NormalTok{(oj) }\SpecialCharTok{{-}} \FunctionTok{mean}\NormalTok{(vc)) }\SpecialCharTok{/}\NormalTok{ se}
+
+  \FunctionTok{c}\NormalTok{(}
+    \AttributeTok{Selisih\_OJ\_VC =} \FunctionTok{mean}\NormalTok{(oj) }\SpecialCharTok{{-}} \FunctionTok{mean}\NormalTok{(vc),}
+    \AttributeTok{t =}\NormalTok{ t\_,}
+    \AttributeTok{p\_Bonferroni =} \FunctionTok{min}\NormalTok{(}\DecValTok{1}\NormalTok{, }\DecValTok{3} \SpecialCharTok{*} \DecValTok{2} \SpecialCharTok{*} \FunctionTok{pt}\NormalTok{(}\SpecialCharTok{{-}}\FunctionTok{abs}\NormalTok{(t\_), dfE\_tg))}
+\NormalTok{  )}
+\NormalTok{\}))}
+
+\NormalTok{knitr}\SpecialCharTok{::}\FunctionTok{kable}\NormalTok{(}\FunctionTok{round}\NormalTok{(simple\_tg, }\DecValTok{4}\NormalTok{),}
+             \AttributeTok{caption =} \StringTok{"Efek cara pemberian (OJ {-} VC) di setiap dosis"}\NormalTok{)}
+\end{Highlighting}
+\end{Shaded}
+
+\begin{longtable}[]{@{}lrrr@{}}
+\caption{Efek cara pemberian (OJ - VC) di setiap dosis}\tabularnewline
+\toprule\noalign{}
+& Selisih\_OJ\_VC & t & p\_Bonferroni \\
+\midrule\noalign{}
+\endfirsthead
+\toprule\noalign{}
+& Selisih\_OJ\_VC & t & p\_Bonferroni \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+0.5 & 5.25 & 3.2327 & 0.0063 \\
+1 & 5.93 & 3.6514 & 0.0018 \\
+2 & -0.08 & -0.0493 & 1.0000 \\
+\end{longtable}
+
+\section{Pertanyaan Diskusi dan
+Jawaban}\label{pertanyaan-diskusi-dan-jawaban-4}
+
+\begin{enumerate}
+\def\labelenumi{\arabic{enumi}.}
+\item
+  \textbf{Apa hasil uji interaksi, dan apa artinya?}\\
+  Interaksi \texttt{supp:dose} signifikan (p sekitar 0,0219). Artinya,
+  keunggulan jus jeruk dibandingkan asam askorbat tidak sama pada setiap
+  dosis.
+\item
+  \textbf{Bagaimana menafsirkan efek utama?}\\
+  Efek utama dosis sangat besar: panjang odontoblas meningkat seiring
+  dosis untuk kedua cara pemberian. Efek cara pemberian juga signifikan,
+  tetapi karena ada interaksi, pernyataan bahwa OJ lebih baik perlu
+  diberi konteks dosis.
+\item
+  \textbf{Apa kesimpulan simple effects?}\\
+  Pada dosis 0,5 dan 1 mg/hari, OJ menghasilkan pertumbuhan lebih besar
+  daripada VC setelah koreksi Bonferroni. Pada dosis 2 mg/hari, kedua
+  cara hampir sama dan tidak berbeda signifikan.
+\item
+  \textbf{Apa rekomendasi praktisnya?}\\
+  Pada dosis rendah hingga sedang, jus jeruk menghasilkan panjang
+  odontoblas lebih besar. Pada dosis tinggi, cara pemberian tidak lagi
+  menunjukkan perbedaan berarti pada data ini.
+\end{enumerate}
+
+\bookmarksetup{startatroot}
+
+\chapter{Latihan Mandiri}\label{latihan-mandiri-4}
+
+\section{\texorpdfstring{Latihan Utama:
+\texttt{warpbreaks}}{Latihan Utama: warpbreaks}}\label{latihan-utama-warpbreaks}
+
+Dataset \texttt{warpbreaks} mencatat jumlah benang putus
+(\texttt{breaks}) pada alat tenun untuk dua jenis wol (\texttt{wool}: A,
+B) dan tiga tingkat tegangan (\texttt{tension}: L, M, H), masing-masing
+dengan sembilan ulangan.
+
+\subsection{Tugas 1: Periksa Desain dan Buat Tabel Mean
+Sel}\label{tugas-1-periksa-desain-dan-buat-tabel-mean-sel}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\FunctionTok{table}\NormalTok{(warpbreaks}\SpecialCharTok{$}\NormalTok{wool, warpbreaks}\SpecialCharTok{$}\NormalTok{tension)}
+\end{Highlighting}
+\end{Shaded}
+
+\begin{verbatim}
+   
+    L M H
+  A 9 9 9
+  B 9 9 9
+\end{verbatim}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\NormalTok{knitr}\SpecialCharTok{::}\FunctionTok{kable}\NormalTok{(}
+  \FunctionTok{round}\NormalTok{(}\FunctionTok{tapply}\NormalTok{(warpbreaks}\SpecialCharTok{$}\NormalTok{breaks,}
+               \FunctionTok{list}\NormalTok{(warpbreaks}\SpecialCharTok{$}\NormalTok{wool, warpbreaks}\SpecialCharTok{$}\NormalTok{tension), mean), }\DecValTok{2}\NormalTok{),}
+  \AttributeTok{caption =} \StringTok{"Mean jumlah benang putus per sel"}
+\NormalTok{)}
+\end{Highlighting}
+\end{Shaded}
+
+\begin{longtable}[]{@{}lrrr@{}}
+\caption{Mean jumlah benang putus per sel}\tabularnewline
+\toprule\noalign{}
+& L & M & H \\
+\midrule\noalign{}
+\endfirsthead
+\toprule\noalign{}
+& L & M & H \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+A & 44.56 & 24.00 & 24.56 \\
+B & 28.22 & 28.78 & 18.78 \\
+\end{longtable}
+
+\subsection{Tugas 2: Buat Plot Interaksi dan Duga Ada Tidaknya
+Interaksi}\label{tugas-2-buat-plot-interaksi-dan-duga-ada-tidaknya-interaksi}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\FunctionTok{interaction.plot}\NormalTok{(}
+\NormalTok{  warpbreaks}\SpecialCharTok{$}\NormalTok{tension, warpbreaks}\SpecialCharTok{$}\NormalTok{wool, warpbreaks}\SpecialCharTok{$}\NormalTok{breaks,}
+  \AttributeTok{type =} \StringTok{"b"}\NormalTok{, }\AttributeTok{pch =} \FunctionTok{c}\NormalTok{(}\DecValTok{16}\NormalTok{, }\DecValTok{17}\NormalTok{), }\AttributeTok{lwd =} \DecValTok{2}\NormalTok{,}
+  \AttributeTok{col =} \FunctionTok{c}\NormalTok{(}\StringTok{"\#4C72B0"}\NormalTok{, }\StringTok{"\#DD8452"}\NormalTok{),}
+  \AttributeTok{xlab =} \StringTok{"Tegangan"}\NormalTok{, }\AttributeTok{ylab =} \StringTok{"Rata{-}rata benang putus"}\NormalTok{,}
+  \AttributeTok{trace.label =} \StringTok{"Wol"}
+\NormalTok{)}
+\end{Highlighting}
+\end{Shaded}
+
+\pandocbounded{\includegraphics[keepaspectratio]{chapters/bab-5_files/figure-pdf/unnamed-chunk-19-1.pdf}}
+
+Garis yang tidak sejajar menunjukkan indikasi bahwa pengaruh tegangan
+berbeda menurut jenis wol.
+
+\subsection{Tugas 3: Jalankan Two-Way ANOVA dan Hitung Partial Eta
+Squared}\label{tugas-3-jalankan-two-way-anova-dan-hitung-partial-eta-squared}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\NormalTok{model\_wb }\OtherTok{\textless{}{-}} \FunctionTok{aov}\NormalTok{(breaks }\SpecialCharTok{\textasciitilde{}}\NormalTok{ wool }\SpecialCharTok{*}\NormalTok{ tension, }\AttributeTok{data =}\NormalTok{ warpbreaks)}
+\FunctionTok{summary}\NormalTok{(model\_wb)}
+\end{Highlighting}
+\end{Shaded}
+
+\begin{verbatim}
+             Df Sum Sq Mean Sq F value   Pr(>F)    
+wool          1    451   450.7   3.765 0.058213 .  
+tension       2   2034  1017.1   8.498 0.000693 ***
+wool:tension  2   1003   501.4   4.189 0.021044 *  
+Residuals    48   5745   119.7                     
+---
+Signif. codes:  0 '***' 0.001 '**' 0.01 '*' 0.05 '.' 0.1 ' ' 1
+\end{verbatim}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\NormalTok{ss\_wb }\OtherTok{\textless{}{-}} \FunctionTok{summary}\NormalTok{(model\_wb)[[}\DecValTok{1}\NormalTok{]][[}\StringTok{"Sum Sq"}\NormalTok{]]}
+
+\FunctionTok{round}\NormalTok{(}\FunctionTok{setNames}\NormalTok{(}
+\NormalTok{  ss\_wb[}\DecValTok{1}\SpecialCharTok{:}\DecValTok{3}\NormalTok{] }\SpecialCharTok{/}\NormalTok{ (ss\_wb[}\DecValTok{1}\SpecialCharTok{:}\DecValTok{3}\NormalTok{] }\SpecialCharTok{+}\NormalTok{ ss\_wb[}\DecValTok{4}\NormalTok{]),}
+  \FunctionTok{c}\NormalTok{(}\StringTok{"wool"}\NormalTok{, }\StringTok{"tension"}\NormalTok{, }\StringTok{"wool:tension"}\NormalTok{)}
+\NormalTok{), }\DecValTok{3}\NormalTok{)}
+\end{Highlighting}
+\end{Shaded}
+
+\begin{verbatim}
+        wool      tension wool:tension 
+       0.073        0.261        0.149 
+\end{verbatim}
+
+\subsection{Tugas 4: Periksa Asumsi}\label{tugas-4-periksa-asumsi}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\FunctionTok{par}\NormalTok{(}\AttributeTok{mfrow =} \FunctionTok{c}\NormalTok{(}\DecValTok{1}\NormalTok{, }\DecValTok{2}\NormalTok{))}
+
+\FunctionTok{qqnorm}\NormalTok{(}\FunctionTok{residuals}\NormalTok{(model\_wb), }\AttributeTok{pch =} \DecValTok{16}\NormalTok{)}
+\FunctionTok{qqline}\NormalTok{(}\FunctionTok{residuals}\NormalTok{(model\_wb), }\AttributeTok{col =} \StringTok{"firebrick"}\NormalTok{, }\AttributeTok{lwd =} \DecValTok{2}\NormalTok{)}
+
+\FunctionTok{plot}\NormalTok{(}\FunctionTok{fitted}\NormalTok{(model\_wb), }\FunctionTok{residuals}\NormalTok{(model\_wb),}
+     \AttributeTok{pch =} \DecValTok{16}\NormalTok{, }\AttributeTok{xlab =} \StringTok{"Fitted"}\NormalTok{, }\AttributeTok{ylab =} \StringTok{"Residual"}\NormalTok{)}
+\FunctionTok{abline}\NormalTok{(}\AttributeTok{h =} \DecValTok{0}\NormalTok{, }\AttributeTok{lty =} \DecValTok{2}\NormalTok{)}
+\end{Highlighting}
+\end{Shaded}
+
+\pandocbounded{\includegraphics[keepaspectratio]{chapters/bab-5_files/figure-pdf/unnamed-chunk-21-1.pdf}}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\FunctionTok{par}\NormalTok{(}\AttributeTok{mfrow =} \FunctionTok{c}\NormalTok{(}\DecValTok{1}\NormalTok{, }\DecValTok{1}\NormalTok{))}
+
+\NormalTok{sd\_wb }\OtherTok{\textless{}{-}} \FunctionTok{tapply}\NormalTok{(warpbreaks}\SpecialCharTok{$}\NormalTok{breaks,}
+                \FunctionTok{list}\NormalTok{(warpbreaks}\SpecialCharTok{$}\NormalTok{wool, warpbreaks}\SpecialCharTok{$}\NormalTok{tension), sd)}
+
+\FunctionTok{round}\NormalTok{(}\FunctionTok{max}\NormalTok{(sd\_wb) }\SpecialCharTok{/} \FunctionTok{min}\NormalTok{(sd\_wb), }\DecValTok{2}\NormalTok{)}
+\end{Highlighting}
+\end{Shaded}
+
+\begin{verbatim}
+[1] 3.7
+\end{verbatim}
+
+Residual dapat agak menjulur ke kanan dan sebarannya dapat membesar pada
+nilai fitted yang besar. Jika rasio SD antarsel cukup tinggi, hasil
+perlu dikonfirmasi, misalnya dengan transformasi akar kuadrat atau log.
+
+\subsection{Tugas 5: Tukey HSD untuk Tegangan di Setiap Jenis
+Wol}\label{tugas-5-tukey-hsd-untuk-tegangan-di-setiap-jenis-wol}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\NormalTok{tk\_wb }\OtherTok{\textless{}{-}} \FunctionTok{TukeyHSD}\NormalTok{(model\_wb, }\AttributeTok{which =} \StringTok{"wool:tension"}\NormalTok{)}
+
+\NormalTok{pasangan }\OtherTok{\textless{}{-}} \FunctionTok{c}\NormalTok{(}
+  \StringTok{"A:M{-}A:L"}\NormalTok{, }\StringTok{"A:H{-}A:L"}\NormalTok{, }\StringTok{"A:H{-}A:M"}\NormalTok{,}
+  \StringTok{"B:M{-}B:L"}\NormalTok{, }\StringTok{"B:H{-}B:L"}\NormalTok{, }\StringTok{"B:H{-}B:M"}
+\NormalTok{)}
+
+\FunctionTok{round}\NormalTok{(tk\_wb}\SpecialCharTok{$}\StringTok{\textasciigrave{}}\AttributeTok{wool:tension}\StringTok{\textasciigrave{}}\NormalTok{[pasangan, ], }\DecValTok{4}\NormalTok{)}
+\end{Highlighting}
+\end{Shaded}
+
+\begin{verbatim}
+            diff      lwr     upr  p adj
+A:M-A:L -20.5556 -35.8619 -5.2492 0.0030
+A:H-A:L -20.0000 -35.3063 -4.6937 0.0041
+A:H-A:M   0.5556 -14.7508 15.8619 1.0000
+B:M-B:L   0.5556 -14.7508 15.8619 1.0000
+B:H-B:L  -9.4444 -24.7508  5.8619 0.4561
+B:H-B:M -10.0000 -25.3063  5.3063 0.3919
+\end{verbatim}
+
+Gunakan nilai \texttt{p\ adj} untuk menentukan pasangan yang berbeda
+signifikan. Hasil pada data ini menunjukkan bahwa efek tegangan
+bergantung pada jenis wol.
+
+\subsection{Tugas 6 (Tantangan): Ulangi dengan Transformasi
+Log}\label{tugas-6-tantangan-ulangi-dengan-transformasi-log}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\FunctionTok{summary}\NormalTok{(}\FunctionTok{aov}\NormalTok{(}\FunctionTok{log}\NormalTok{(breaks) }\SpecialCharTok{\textasciitilde{}}\NormalTok{ wool }\SpecialCharTok{*}\NormalTok{ tension, }\AttributeTok{data =}\NormalTok{ warpbreaks))}
+\end{Highlighting}
+\end{Shaded}
+
+\begin{verbatim}
+             Df Sum Sq Mean Sq F value  Pr(>F)   
+wool          1  0.313  0.3125   2.234 0.14151   
+tension       2  2.176  1.0881   7.779 0.00118 **
+wool:tension  2  0.913  0.4566   3.264 0.04686 * 
+Residuals    48  6.714  0.1399                   
+---
+Signif. codes:  0 '***' 0.001 '**' 0.01 '*' 0.05 '.' 0.1 ' ' 1
+\end{verbatim}
+
+Bandingkan hasil pada skala asli dengan hasil transformasi log.
+Perhatikan apakah efek utama dan interaksi tetap signifikan.
+
+\section{Latihan Tambahan
+(Self-Check)}\label{latihan-tambahan-self-check-4}
+
+Kerjakan soal secara mandiri sebelum membaca kunci jawaban pada komentar
+kode.
+
+\textbf{Soal A.} Desain faktorial 3 × 4 dengan 5 ulangan per sel.
+Tentukan derajat bebas setiap sumber variasi.
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\CommentTok{\# Kunci jawaban:}
+\CommentTok{\# Faktor A: 3 {-} 1 = 2}
+\CommentTok{\# Faktor B: 4 {-} 1 = 3}
+\CommentTok{\# Interaksi A x B: 2 x 3 = 6}
+\CommentTok{\# Residual: 3 x 4 x (5 {-} 1) = 48}
+\CommentTok{\# Total: 3 x 4 x 5 {-} 1 = 59}
+\end{Highlighting}
+\end{Shaded}
+
+\textbf{Soal B.} Lengkapi tabel: SSA = 120 (df 1), SSB = 300 (df 2),
+SSAB = 90 (df 2), SSE = 540 (df 24). Hitung MS, F, dan p-value setiap
+efek.
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\CommentTok{\# Kunci jawaban:}
+\NormalTok{MSE }\OtherTok{\textless{}{-}} \DecValTok{540} \SpecialCharTok{/} \DecValTok{24}
+\NormalTok{F }\OtherTok{\textless{}{-}} \FunctionTok{c}\NormalTok{(}\AttributeTok{A =} \DecValTok{120} \SpecialCharTok{/} \DecValTok{1}\NormalTok{, }\AttributeTok{B =} \DecValTok{300} \SpecialCharTok{/} \DecValTok{2}\NormalTok{, }\AttributeTok{AB =} \DecValTok{90} \SpecialCharTok{/} \DecValTok{2}\NormalTok{) }\SpecialCharTok{/}\NormalTok{ MSE}
+\FunctionTok{round}\NormalTok{(}\DecValTok{1} \SpecialCharTok{{-}} \FunctionTok{pf}\NormalTok{(F, }\FunctionTok{c}\NormalTok{(}\DecValTok{1}\NormalTok{, }\DecValTok{2}\NormalTok{, }\DecValTok{2}\NormalTok{), }\DecValTok{24}\NormalTok{), }\DecValTok{4}\NormalTok{)}
+\end{Highlighting}
+\end{Shaded}
+
+\begin{verbatim}
+     A      B     AB 
+0.0298 0.0050 0.1573 
+\end{verbatim}
+
+Interaksi tidak signifikan pada contoh ini, sehingga efek utama A dan B
+dapat ditafsirkan secara langsung.
+
+\textbf{Soal C.} Mean sel: A1B1 = 10, A1B2 = 20, A2B1 = 20, A2B2 = 10.
+Hitung mean marginal A dan B. Apakah ada efek utama dan interaksi?
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\NormalTok{mean\_A1 }\OtherTok{\textless{}{-}} \FunctionTok{mean}\NormalTok{(}\FunctionTok{c}\NormalTok{(}\DecValTok{10}\NormalTok{, }\DecValTok{20}\NormalTok{))}
+\NormalTok{mean\_A2 }\OtherTok{\textless{}{-}} \FunctionTok{mean}\NormalTok{(}\FunctionTok{c}\NormalTok{(}\DecValTok{20}\NormalTok{, }\DecValTok{10}\NormalTok{))}
+\NormalTok{mean\_B1 }\OtherTok{\textless{}{-}} \FunctionTok{mean}\NormalTok{(}\FunctionTok{c}\NormalTok{(}\DecValTok{10}\NormalTok{, }\DecValTok{20}\NormalTok{))}
+\NormalTok{mean\_B2 }\OtherTok{\textless{}{-}} \FunctionTok{mean}\NormalTok{(}\FunctionTok{c}\NormalTok{(}\DecValTok{20}\NormalTok{, }\DecValTok{10}\NormalTok{))}
+
+\FunctionTok{c}\NormalTok{(}\AttributeTok{A1 =}\NormalTok{ mean\_A1, }\AttributeTok{A2 =}\NormalTok{ mean\_A2,}
+  \AttributeTok{B1 =}\NormalTok{ mean\_B1, }\AttributeTok{B2 =}\NormalTok{ mean\_B2)}
+\end{Highlighting}
+\end{Shaded}
+
+\begin{verbatim}
+A1 A2 B1 B2 
+15 15 15 15 
+\end{verbatim}
+
+Mean marginal A dan B sama, tetapi pola garis bersilangan sempurna
+menunjukkan adanya interaksi yang kuat.
+
+\textbf{Soal D.} Mengapa desain dengan satu observasi per sel tidak
+dapat menguji interaksi?
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\CommentTok{\# Kunci jawaban:}
+\CommentTok{\# Dengan n = 1, setiap observasi sama dengan mean selnya sendiri.}
+\CommentTok{\# SSE = 0 dan df galat = ab(n {-} 1) = 0.}
+\CommentTok{\# Tidak ada taksiran galat terpisah untuk menguji interaksi.}
+\end{Highlighting}
+\end{Shaded}
+
+\bookmarksetup{startatroot}
+
+\chapter{Kesalahan Umum dalam Two-Way
+ANOVA}\label{kesalahan-umum-dalam-two-way-anova}
+
+\begin{enumerate}
+\def\labelenumi{\arabic{enumi}.}
+\tightlist
+\item
+  Menjalankan dua One-Way ANOVA terpisah sehingga interaksi tidak pernah
+  diuji.
+\item
+  Menafsirkan efek utama sebelum memeriksa interaksi.
+\item
+  Memakai formula \texttt{A\ +\ B} padahal pertanyaan penelitian
+  menyangkut interaksi; gunakan \texttt{A\ *\ B}.
+\item
+  Membiarkan faktor numerik seperti dosis 0,5; 1; 2 sebagai angka,
+  padahal ingin memperlakukannya sebagai kategori; ubah dengan
+  \texttt{factor()}.
+\item
+  Menyimpulkan tidak ada interaksi hanya dari garis yang sedikit tidak
+  sejajar tanpa melakukan uji statistik.
+\item
+  Menguji interaksi tanpa replikasi sehingga tidak ada taksiran galat.
+\item
+  Mengabaikan urutan faktor pada data tidak seimbang karena SS berurutan
+  dapat berubah.
+\item
+  Melakukan uji lanjut pada semua kombinasi tanpa koreksi; gunakan Tukey
+  atau Bonferroni.
+\item
+  Hanya melaporkan p-value; sertakan mean sel, plot interaksi, dan
+  partial eta squared.
+\end{enumerate}
+
+\bookmarksetup{startatroot}
+
+\chapter{Cheat Sheet: Fungsi R yang
+Digunakan}\label{cheat-sheet-fungsi-r-yang-digunakan-4}
+
+{\def\LTcaptype{none} % do not increment counter
+\begin{longtable}[]{@{}ll@{}}
+\toprule\noalign{}
+Fungsi & Kegunaan \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+\texttt{expand.grid(...)} & Membuat semua kombinasi taraf faktor \\
+\texttt{factor(x)} & Mengubah variabel numerik menjadi faktor \\
+\texttt{table(A,\ B)} & Memeriksa ukuran setiap sel \\
+\texttt{tapply(y,\ list(A,\ B),\ mean)} & Membuat tabel mean sel \\
+\texttt{interaction.plot(B,\ A,\ y)} & Membuat plot interaksi \\
+\texttt{aov(y\ \textasciitilde{}\ A\ *\ B)} & Two-Way ANOVA dengan
+interaksi \\
+\texttt{aov(y\ \textasciitilde{}\ A\ +\ B)} & Two-Way ANOVA tanpa
+interaksi \\
+\texttt{summary(model)} & Menampilkan tabel ANOVA \\
+\texttt{TukeyHSD(model,\ which\ =\ "A:B")} & Tukey HSD pada kombinasi
+sel \\
+\texttt{residuals()} dan \texttt{fitted()} & Memeriksa asumsi model \\
+\texttt{boxplot(y\ \textasciitilde{}\ A\ +\ B)} & Melihat distribusi per
+sel \\
+\texttt{outer(x,\ y)} & Membentuk matriks untuk perhitungan SS
+interaksi \\
+\end{longtable}
+}
+
+\bookmarksetup{startatroot}
+
+\chapter{Glosarium Istilah}\label{glosarium-istilah-4}
+
+{\def\LTcaptype{none} % do not increment counter
+\begin{longtable}[]{@{}
+  >{\raggedright\arraybackslash}p{(\linewidth - 2\tabcolsep) * \real{0.5000}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 2\tabcolsep) * \real{0.5000}}@{}}
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+Istilah
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Definisi singkat
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+Two-Way ANOVA & ANOVA dengan dua faktor dan satu variabel dependen \\
+Desain faktorial & Desain yang mengombinasikan taraf setiap faktor \\
+Sel & Satu kombinasi taraf dua faktor \\
+Replikasi & Banyaknya observasi per sel \\
+Desain seimbang & Semua sel memiliki ukuran sama \\
+Mean marginal & Mean satu taraf faktor, dirata-ratakan atas taraf faktor
+lain \\
+Efek utama & Pengaruh rata-rata satu faktor \\
+Efek interaksi & Kondisi ketika efek satu faktor bergantung pada taraf
+faktor lain \\
+Plot interaksi & Grafik mean sel; garis tidak sejajar mengindikasikan
+interaksi \\
+Simple effects & Efek satu faktor pada satu taraf tertentu faktor
+lain \\
+SSAB & Jumlah kuadrat interaksi \\
+Partial Eta Squared & (SS\_\{\text{efek}\}/(SS\_\{\text{efek}\}+SSE)) \\
+SS Type I & Jumlah kuadrat berurutan sesuai urutan faktor dalam
+formula \\
+\end{longtable}
+}
+
+\bookmarksetup{startatroot}
+
+\chapter{Rangkuman dan Kesimpulan}\label{rangkuman-dan-kesimpulan-4}
+
+\begin{enumerate}
+\def\labelenumi{\arabic{enumi}.}
+\tightlist
+\item
+  Two-Way ANOVA menganalisis dua faktor sekaligus dan menguji efek utama
+  A, efek utama B, serta interaksi A × B.
+\item
+  Interaksi berarti efek satu faktor bergantung pada taraf faktor lain;
+  pola ini dapat dilihat pada plot interaksi.
+\item
+  Dekomposisi variasi adalah (SST=SSA+SSB+SSAB+SSE), dan setiap efek
+  diuji menggunakan rasio (F=MS\_\{\text{efek}\}/MSE).
+\item
+  Interaksi harus ditafsirkan terlebih dahulu. Jika signifikan, jelaskan
+  polanya dengan simple effects atau Tukey pada kombinasi sel.
+\item
+  Replikasi diperlukan untuk menguji interaksi. Desain seimbang membantu
+  menghindari masalah urutan faktor.
+\end{enumerate}
+
+\textbf{Jembatan ke sesi berikutnya:} Two-Way ANOVA menangani beberapa
+faktor tetapi hanya satu variabel dependen. Jika beberapa respons diukur
+sekaligus, misalnya waktu penyelesaian tugas, skor kepuasan, dan jumlah
+kesalahan pengguna, analisis berikutnya adalah MANOVA.
+
+\bookmarksetup{startatroot}
+
+\chapter{Referensi Pendukung}\label{referensi-pendukung-4}
+
+\begin{itemize}
+\tightlist
+\item
+  Modul/slide perkuliahan \emph{Introduction to Statistics (SDT-1102)}
+  -- Pertemuan 13: Two-Way ANOVA.
+\item
+  Montgomery, D. C. \emph{Design and Analysis of Experiments}. Wiley,
+  bab \emph{Introduction to Factorial Designs}.
+\item
+  Dokumentasi resmi R: \texttt{?aov}, \texttt{?interaction.plot},
+  \texttt{?TukeyHSD}, \texttt{?ToothGrowth}, dan \texttt{?warpbreaks}.
 \end{itemize}
 
 \bookmarksetup{startatroot}
