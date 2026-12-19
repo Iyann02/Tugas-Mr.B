@@ -24,7 +24,7 @@ css: "style.css"                              # Styling tambahan
 <div style="text-align:center;">
 
 <img class="zoom-img"
-     src=https://media.licdn.com/dms/image/v2/D5603AQFizLEdcwyJlw/profile-displayphoto-scale_200_200/B56aANlMIAHcAg-/0/1786934248561?e=1797465600&v=beta&t=RSXTnpt3VPZN_8-aR2tDED4-dK8uYhHxIW6__8McErg
+     src=https://media.licdn.com/dms/image/v2/D5603AQFizLEdcwyJlw/profile-displayphoto-scale_400_400/B56aANlMIAHcAk-/0/1786934248560?e=1799280000&v=beta&t=z9ssMNsv6mnxVQF1It-FnMdZJNFylFi_UIiijdzpdVg
      style="width:250px;height:250px;border-radius:50%;
             border:2px solid #2c3e50;
             display:block;margin:auto;" />
