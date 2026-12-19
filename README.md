@@ -15,6 +15,7 @@ ebook-template-quarto/
 │   ├── bab-1.qmd
 │   ├── bab-2.qmd
 │   └── bab-3.qmd
+|   └── bab-4.qmd
 ├── references/
 │   ├── book.bib
 │   ├── packages.bib
